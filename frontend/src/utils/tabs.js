@@ -4,6 +4,7 @@ export const ALL_TABS = [
   { id: 'dashboard', icon: 'Gauge', label: 'Dashboard' },
   { id: 'hosts', icon: 'Monitor', label: 'Host Connection' },
   { id: 'cctv', icon: 'Video', label: 'CCTV' },
+  { id: 'printer', icon: 'Printer', label: 'Printer' },
   { id: 'unifi', icon: 'Network', label: 'UniFi' },
   { id: 'ruijie', icon: 'Router', label: 'Ruijie' },
   { id: 'procurement', icon: 'Package', label: 'PR/Order' },

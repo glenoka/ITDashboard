@@ -9,6 +9,7 @@ import HostDetailModal from './components/HostDetailModal';
 import AlertToast from './components/AlertToast';
 import NotificationBanner from './components/NotificationBanner';
 import CCTVPage from './components/CCTVPage';
+import PrinterPage from './components/PrinterPage';
 import HistoryPage from './components/HistoryPage';
 import UnifiPage from './components/UnifiPage';
 import RuijiePage from './components/RuijiePage';
@@ -254,6 +255,10 @@ export default function App() {
 
       {activePage === 'cctv' && (
         <CCTVPage wsRef={wsRef} />
+      )}
+
+      {activePage === 'printer' && (
+        <PrinterPage />
       )}
 
       {activePage === 'history' && (

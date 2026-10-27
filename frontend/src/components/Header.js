@@ -19,6 +19,7 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
     dashboard: 'Ringkasan Operasional',
     hosts: 'Host Connection',
     cctv: 'CCTV Monitoring',
+    printer: 'Monitoring Printer',
     unifi: 'UniFi Controller',
     ruijie: 'Ruijie Cloud',
     procurement: 'PR / Order — Market List',
