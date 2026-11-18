@@ -192,8 +192,8 @@ export default function TelegramSettingsModal({ onClose }) {
 
             {msg && (
               <div style={{ marginTop: 10, fontSize: 11.5, color: isErr ? 'var(--danger)' : 'var(--success)',
-                background: isErr ? 'rgba(239,68,68,0.10)' : 'rgba(16,185,129,0.10)',
-                border: `1px solid ${isErr ? 'rgba(239,68,68,0.30)' : 'rgba(16,185,129,0.30)'}`,
+                background: isErr ? 'rgba(239,68,68,0.10)' : 'rgba(14,159,110,0.10)',
+                border: `1px solid ${isErr ? 'rgba(239,68,68,0.30)' : 'rgba(14,159,110,0.30)'}`,
                 borderRadius: 8, padding: '8px 12px' }}>
                 {msg}
               </div>

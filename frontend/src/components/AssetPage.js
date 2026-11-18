@@ -8,7 +8,7 @@ import { toMarkdownTable, fmtID, rupiah } from '../utils/format';
 const API = process.env.REACT_APP_API_URL || '';
 
 const STATUS_META = {
-  active:  { label: 'Dipakai', color: 'var(--success)', bg: 'rgba(16,185,129,0.12)' },
+  active:  { label: 'Dipakai', color: 'var(--success)', bg: 'rgba(14,159,110,0.12)' },
   standby: { label: 'Standby', color: 'var(--info)', bg: 'rgba(59,130,246,0.12)' },
   repair:  { label: 'Perbaikan', color: 'var(--warning)', bg: 'rgba(251,191,36,0.12)' },
   disposed:{ label: 'Dihapus', color: 'var(--text-muted)', bg: 'rgba(100,116,139,0.15)' },
@@ -158,7 +158,7 @@ export default function AssetPage({ wsRef }) {
               style={{
                 padding: '6px 14px', fontSize: 11, fontWeight: 700, borderRadius: 999, cursor: 'pointer',
                 border: filter === s.id ? '1px solid var(--accent)' : '1px solid var(--border)',
-                background: filter === s.id ? 'rgba(99,102,241,0.12)' : 'transparent',
+                background: filter === s.id ? 'rgba(239,68,68,0.12)' : 'transparent',
                 color: filter === s.id ? 'var(--accent)' : 'var(--text-muted)',
               }}>{s.label}</button>
           ))}
@@ -292,7 +292,7 @@ export default function AssetPage({ wsRef }) {
                     <button key={t.id} type="button" onClick={() => setRemForm(f => ({ ...f, reminder_type: t.id }))}
                       style={{
                         padding: '6px 12px', fontSize: 10, fontWeight: 700, borderRadius: 999, cursor: 'pointer',
-                        background: remForm.reminder_type === t.id ? 'rgba(99,102,241,0.15)' : 'transparent',
+                        background: remForm.reminder_type === t.id ? 'rgba(239,68,68,0.15)' : 'transparent',
                         border: remForm.reminder_type === t.id ? '1px solid var(--accent)' : '1px solid var(--border)',
                         color: remForm.reminder_type === t.id ? 'var(--accent)' : 'var(--text-muted)',
                       }}>{t.label}</button>

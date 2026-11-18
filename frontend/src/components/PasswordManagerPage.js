@@ -8,14 +8,16 @@ const STORAGE_KEY = 'dashboard_it_password_manager';
 const TYPES = ['File Server', 'System', 'Web', 'Router', 'CCTV', 'Email'];
 const LOGIN_TYPES = ['Password', 'SSH Key', 'Token / API Key', 'Certificate', 'SSO / OAuth'];
 
+const typeTone = (token) => ({ color: token, bg: `color-mix(in srgb, ${token} 12%, transparent)` });
+
 const TYPE_COLORS = {
-  'File Server': { color: 'var(--info)', bg: 'rgba(59,130,246,0.12)' },
-  'System': { color: 'var(--accent)', bg: 'rgba(99,102,241,0.12)' },
-  'Web': { color: 'var(--success)', bg: 'rgba(16,185,129,0.12)' },
-  'Router': { color: 'var(--warning)', bg: 'rgba(251,191,36,0.12)' },
-  'CCTV': { color: '#ec4899', bg: 'rgba(236,72,153,0.12)' },
-  'Email': { color: '#14b8a6', bg: 'rgba(20,184,166,0.12)' },
-  'Lainnya': { color: 'var(--text-muted)', bg: 'var(--hover)' },
+  'File Server': typeTone('var(--info)'),
+  'System': typeTone('var(--accent)'),
+  'Web': typeTone('var(--success)'),
+  'Router': typeTone('var(--warning)'),
+  'CCTV': typeTone('var(--violet)'),
+  'Email': typeTone('var(--text-muted)'),
+  'Lainnya': typeTone('var(--text-muted)'),
 };
 
 const LABEL = { fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, display: 'block', marginBottom: 7 };

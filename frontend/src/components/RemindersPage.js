@@ -16,7 +16,7 @@ const REMINDER_TYPES = [
 ];
 
 const REMINDER_STATUS = {
-  active:    { label: 'Aktif', color: 'var(--success)', bg: 'rgba(16,185,129,0.12)' },
+  active:    { label: 'Aktif', color: 'var(--success)', bg: 'rgba(14,159,110,0.12)' },
   completed: { label: 'Selesai', color: 'var(--text-muted)', bg: 'rgba(100,116,139,0.15)' },
   paused:    { label: 'Jeda', color: 'var(--warning)', bg: 'rgba(251,191,36,0.12)' },
 };
@@ -163,7 +163,7 @@ export default function RemindersPage({ wsRef }) {
               style={{
                 padding: '6px 14px', fontSize: 11, fontWeight: 700, borderRadius: 999, cursor: 'pointer',
                 border: filter === s.id ? '1px solid var(--accent)' : '1px solid var(--border)',
-                background: filter === s.id ? 'rgba(99,102,241,0.12)' : 'transparent',
+                background: filter === s.id ? 'rgba(239,68,68,0.12)' : 'transparent',
                 color: filter === s.id ? 'var(--accent)' : 'var(--text-muted)',
               }}>{s.label}</button>
           ))}
@@ -241,7 +241,7 @@ export default function RemindersPage({ wsRef }) {
                     <button key={t.id} type="button" onClick={() => setField('reminder_type', t.id)}
                       style={{
                         padding: '6px 12px', fontSize: 10, fontWeight: 700, borderRadius: 999, cursor: 'pointer',
-                        background: form.reminder_type === t.id ? 'rgba(99,102,241,0.15)' : 'transparent',
+                        background: form.reminder_type === t.id ? 'rgba(239,68,68,0.15)' : 'transparent',
                         border: form.reminder_type === t.id ? '1px solid var(--accent)' : '1px solid var(--border)',
                         color: form.reminder_type === t.id ? 'var(--accent)' : 'var(--text-muted)',
                       }}>{t.label}</button>

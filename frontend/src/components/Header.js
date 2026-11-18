@@ -5,6 +5,7 @@ import { ALL_TABS } from '../utils/tabs';
 
 export default function Header({ wsStatus, notifStatus, onRequestNotif, activePage, onChangePage, onLogout, onOpenSettings, hiddenTabs }) {
   const [time, setTime] = useState(new Date());
+  const [mobileOpen, setMobileOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   useEffect(() => {
     const t = setInterval(() => setTime(new Date()), 1000);
@@ -32,91 +33,103 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
 
   const TABS = ALL_TABS.filter(t => !hiddenTabs.includes(t.id));
 
-  return (
-    <header style={{ background: 'var(--card)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, zIndex: 40 }}>
-      {/* Top bar */}
-      <div className="max-w-screen-2xl mx-auto px-3 sm:px-4 h-12 sm:h-14 flex items-center justify-between" style={{ gap: 6 }}>
-        {/* Logo */}
-        <div className="flex items-center gap-2 sm:gap-3" style={{ minWidth: 0, flexShrink: 1 }}>
-          <div style={{
-            width: 28, height: 28, flexShrink: 0, background: 'linear-gradient(135deg, var(--accent), var(--accent-strong))',
-            borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(99,102,241,0.30)', color: 'var(--on-accent)',
-          }}>
-            <Icon name="Hexagon" size={15} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--text)', letterSpacing: '0.01em', lineHeight: 1, whiteSpace: 'nowrap' }}>
-              Dashboard IT
-            </div>
-            <div className="hidden sm:block" style={{ fontSize: 8.5, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.12em', marginTop: 3 }}>
-              SYSTEM MONITORING & ASSET
-            </div>
-          </div>
+  const iconBtn = { background: 'var(--hover)', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 12, padding: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' };
+
+  const sidebar = (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {/* Brand */}
+      <div className="flex items-center gap-3" style={{ padding: '20px 18px 18px' }}>
+        <div style={{ width: 36, height: 36, flexShrink: 0, background: 'var(--accent)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+          <Icon name="Hexagon" size={20} />
         </div>
-
-        {/* Page title - hidden on mobile */}
-        {PAGE_TITLES[activePage] && (
-          <div className="hidden lg:block" style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600, flexShrink: 0 }}>
-            {PAGE_TITLES[activePage]}
-          </div>
-        )}
-
-        {/* Right */}
-        <div className="flex items-center gap-1 sm:gap-2" style={{ flexShrink: 1 }}>
-          <div className="hidden sm:flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full pulse-dot" style={{ background: wsColor }} />
-            <span style={{ fontSize: 10, color: wsColor, fontWeight: 600 }}>{wsLabel}</span>
-          </div>
-          <div className="hidden sm:block" style={{ fontSize: 11, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--mono)' }}>
-            {time.toLocaleTimeString('id-ID', { hour12: false })}
-          </div>
-          {notifStatus !== 'unsupported' && (
-            <button title={notifStatus === 'granted' ? 'Notifikasi aktif' : 'Aktifkan notifikasi'}
-              onClick={notifStatus !== 'granted' ? onRequestNotif : undefined}
-              className="hidden sm:flex"
-              style={{ background: 'var(--hover)', border: `1px solid ${notifColor}44`, borderRadius: 8, padding: '5px 9px', cursor: notifStatus !== 'granted' ? 'pointer' : 'default', alignItems: 'center', gap: 5 }}>
-              <Icon name={notifStatus === 'granted' ? 'Bell' : 'BellOff'} size={14} color={notifColor} />
-              <span style={{ fontSize: 9, color: notifColor, fontWeight: 700 }}>{notifStatus === 'granted' ? 'ON' : 'OFF'}</span>
-            </button>
-          )}
-          <button onClick={toggleTheme} title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
-            style={{ background: 'var(--hover)', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 8, padding: '5px 7px', cursor: 'pointer', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            <Icon name={theme === 'dark' ? 'Sun' : 'Moon'} size={13} />
-          </button>
-          <button onClick={onOpenSettings} title="Pengaturan"
-            style={{ background: 'var(--hover)', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 8, padding: '5px 7px', cursor: 'pointer', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-            <Icon name="Settings" size={13} />
-          </button>
-          <button onClick={onLogout} title="Keluar"
-            className="hidden sm:flex"
-            style={{ background: 'var(--hover)', border: '1px solid var(--border)', color: 'var(--text-muted)', borderRadius: 8, padding: '5px 11px', fontSize: 11, fontWeight: 700, cursor: 'pointer', alignItems: 'center', gap: 5 }}>
-            <Icon name="LogOut" size={13} /> Logout
-          </button>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontFamily: 'var(--ui-heading)', fontWeight: 700, fontSize: 15, color: 'var(--text)', lineHeight: 1.1, whiteSpace: 'nowrap' }}>Dashboard IT</div>
+          <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 500, letterSpacing: '0.1em', marginTop: 3, whiteSpace: 'nowrap' }}>SYSTEM MONITORING</div>
         </div>
       </div>
 
-      {/* Navigation tabs */}
-      <div style={{ background: 'var(--bg)', borderTop: '1px solid var(--border)', padding: '4px 10px', overflowX: 'auto', display: 'flex', gap: 3, scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}>
+      {/* Current section label */}
+      <div style={{ padding: '0 18px 10px', fontSize: 10, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>
+        Menu Utama
+      </div>
+
+      {/* Nav items */}
+      <nav style={{ flex: 1, overflowY: 'auto', padding: '0 10px' }}>
         {TABS.map(tab => {
           const isActive = activePage === tab.id;
           return (
-            <button key={tab.id} onClick={() => onChangePage(tab.id)}
+            <button key={tab.id} onClick={() => { onChangePage(tab.id); setMobileOpen(false); }}
+              className="nav-item"
               style={{
-                display: 'flex', alignItems: 'center', gap: 5, padding: '5px 10px', whiteSpace: 'nowrap',
-                fontSize: 10.5, fontWeight: isActive ? 600 : 500,
+                display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '10px 12px', marginBottom: 2,
+                fontSize: 13, fontWeight: isActive ? 600 : 500,
                 color: isActive ? 'var(--accent)' : 'var(--text-muted)',
-                background: isActive ? 'rgba(99,102,241,0.12)' : 'transparent',
-                border: `1px solid ${isActive ? 'rgba(99,102,241,0.30)' : 'transparent'}`,
-                borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
-                transition: 'all 0.15s', flexShrink: 0,
-              }}>
-              <Icon name={tab.icon} size={12} />
-              {tab.label}
+                background: isActive ? 'rgba(239, 68, 68, 0.10)' : 'transparent',
+                border: '1px solid transparent', borderRadius: 12, textAlign: 'left', fontFamily: 'inherit',
+              }}
+              onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = 'var(--hover)'; }}
+              onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}>
+              <Icon name={tab.icon} size={20} />
+              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tab.label}</span>
             </button>
           );
         })}
+      </nav>
+
+      {/* Footer */}
+      <div style={{ padding: '12px 14px 14px', borderTop: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10, padding: '0 4px' }}>
+          <div className="flex items-center gap-2">
+            <span className="status-dot" style={{ color: wsColor }} />
+            <span style={{ fontSize: 11, fontWeight: 600, color: wsColor }}>{wsLabel}</span>
+          </div>
+          <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>{time.toLocaleTimeString('id-ID', { hour12: false })}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {notifStatus !== 'unsupported' && (
+            <button title={notifStatus === 'granted' ? 'Notifikasi aktif' : 'Aktifkan notifikasi'}
+              onClick={notifStatus !== 'granted' ? onRequestNotif : undefined} style={iconBtn}>
+              <Icon name={notifStatus === 'granted' ? 'Bell' : 'BellOff'} size={18} color={notifColor} />
+            </button>
+          )}
+          <button onClick={toggleTheme} title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'} style={iconBtn}>
+            <Icon name={theme === 'dark' ? 'Sun' : 'Moon'} size={18} />
+          </button>
+          <button onClick={onOpenSettings} title="Pengaturan" style={iconBtn}>
+            <Icon name="Settings" size={18} />
+          </button>
+          <button onClick={onLogout} title="Keluar" style={iconBtn}>
+            <Icon name="LogOut" size={18} />
+          </button>
+        </div>
       </div>
-    </header>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside style={{ position: 'fixed', top: 0, left: 0, bottom: 0, width: 'var(--sidebar-w)', background: 'var(--sidebar, #FFFFFF)', borderRight: '1px solid var(--border)', zIndex: 40 }}>
+        {sidebar}
+      </aside>
+
+      {/* Mobile header */}
+      <div className="sm:hidden" style={{ position: 'sticky', top: 0, zIndex: 40, background: 'var(--card)', borderBottom: '1px solid var(--border)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className="flex items-center gap-2">
+          <div style={{ width: 30, height: 30, background: 'var(--accent)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+            <Icon name="Hexagon" size={18} />
+          </div>
+          <span style={{ fontFamily: 'var(--ui-heading)', fontWeight: 700, fontSize: 14 }}>Dashboard IT</span>
+        </div>
+        <button onClick={() => setMobileOpen(v => !v)} title="Menu" style={iconBtn}><Icon name={mobileOpen ? 'X' : 'Menu'} size={18} /></button>
+      </div>
+      {mobileOpen && (
+        <div className="sm:hidden" style={{ position: 'fixed', inset: 0, zIndex: 39, background: 'rgba(15,23,42,0.35)' }} onClick={() => setMobileOpen(false)}>
+          <aside style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 'var(--sidebar-w)', background: 'var(--card)' }} onClick={e => e.stopPropagation()}>
+            {sidebar}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

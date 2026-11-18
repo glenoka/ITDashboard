@@ -86,7 +86,7 @@ function SettingsModal({ onClose, onSaved }) {
 
   return (
     <div className="modal-overlay">
-      <div style={{ background: 'var(--card)', border: '1px solid rgba(16,185,129,0.35)',
+      <div style={{ background: 'var(--card)', border: '1px solid rgba(14,159,110,0.35)',
         borderRadius: 16, width: '100%', maxWidth: 460,
         maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow)' }}>
         {/* Header */}
@@ -157,8 +157,8 @@ function SettingsModal({ onClose, onSaved }) {
           {msg ? (
             <div style={{
               padding: '10px 14px', borderRadius: 10, fontSize: 11, fontWeight: 600,
-              background: msg.ok ? 'rgba(16,185,129,0.10)' : 'rgba(239,68,68,0.10)',
-              border: '1px solid ' + (msg.ok ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'),
+              background: msg.ok ? 'rgba(14,159,110,0.10)' : 'rgba(239,68,68,0.10)',
+              border: '1px solid ' + (msg.ok ? 'rgba(14,159,110,0.35)' : 'rgba(239,68,68,0.35)'),
               color: msg.ok ? 'var(--success)' : 'var(--danger)',
             }}>{(msg.ok ? 'OK: ' : 'GAGAL: ') + msg.text}</div>
           ) : null}
@@ -393,8 +393,8 @@ export default function UnifiPage({ wsRef }) {
         display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap', minHeight: 52 }}>
         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)', letterSpacing: '0.04em' }}>UniFi Controller</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5,
-          background: connected ? 'rgba(16,185,129,0.10)' : 'rgba(239,68,68,0.10)',
-          border: '1px solid ' + (connected ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'),
+          background: connected ? 'rgba(14,159,110,0.10)' : 'rgba(239,68,68,0.10)',
+          border: '1px solid ' + (connected ? 'rgba(14,159,110,0.35)' : 'rgba(239,68,68,0.35)'),
           borderRadius: 999, padding: '3px 10px', flexShrink: 0 }}>
           <div style={{ width: 7, height: 7, borderRadius: '50%', background: connected ? 'var(--success)' : 'var(--danger)' }} />
           <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.06em', color: connected ? 'var(--success)' : 'var(--danger)' }}>

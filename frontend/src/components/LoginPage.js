@@ -26,9 +26,9 @@ export default function LoginPage({ onLogin }) {
     }}>
       {/* Decorative glow */}
       <div style={{ position: 'absolute', top: -120, right: -80, width: 380, height: 380, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(99,102,241,0.16), transparent 70%)' }} />
+        background: 'radial-gradient(circle, rgba(239,68,68,0.16), transparent 70%)' }} />
       <div style={{ position: 'absolute', bottom: -140, left: -100, width: 420, height: 420, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(99,102,241,0.08), transparent 70%)' }} />
+        background: 'radial-gradient(circle, rgba(239,68,68,0.08), transparent 70%)' }} />
 
       <form onSubmit={submit}
         style={{ position: 'relative', width: '100%', maxWidth: 400, padding: 36, borderRadius: 16,
@@ -37,7 +37,7 @@ export default function LoginPage({ onLogin }) {
           <div style={{
             width: 56, height: 56, background: 'linear-gradient(135deg, var(--accent), var(--accent-strong))',
             borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'var(--on-accent)', boxShadow: '0 8px 20px rgba(99,102,241,0.30)', marginBottom: 12,
+            color: 'var(--on-accent)', boxShadow: '0 8px 20px rgba(239,68,68,0.30)', marginBottom: 12,
           }}><Icon name="Hexagon" size={28} /></div>
           <div style={{ fontWeight: 800, fontSize: 19, color: 'var(--text)' }}>Dashboard IT</div>
           <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.14em' }}>

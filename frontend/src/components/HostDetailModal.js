@@ -26,7 +26,7 @@ export default function HostDetailModal({ host, onClose }) {
   }, [host.id]);
 
   const statusColor = host.status === 'UP' ? 'var(--success)' : host.status === 'DOWN' ? 'var(--danger)' : 'var(--text-muted)';
-  const accent = cssVar('--accent', '#635BFF');
+  const accent = cssVar('--accent', '#EF4444');
 
   const lineData = {
     labels: history.map(l => new Date(l.checked_at).toLocaleTimeString('id-ID', { hour12: false, hour: '2-digit', minute: '2-digit' })),
@@ -75,7 +75,7 @@ export default function HostDetailModal({ host, onClose }) {
                 {host.type === 'ip' ? 'ICMP' : 'HTTP'}
               </span>
               {host.category && (
-                <span style={{ fontSize: 10, background: 'rgba(16,185,129,0.12)', color: 'var(--success)', padding: '3px 8px', borderRadius: 999, fontFamily: 'var(--mono)' }}>
+                <span style={{ fontSize: 10, background: 'rgba(14,159,110,0.12)', color: 'var(--success)', padding: '3px 8px', borderRadius: 999, fontFamily: 'var(--mono)' }}>
                   {host.category}
                 </span>
               )}

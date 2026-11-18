@@ -12,8 +12,8 @@ export default function AlertToast({ alert, onDismiss }) {
   }, []);
 
   const color = isDown ? 'var(--danger)' : 'var(--success)';
-  const bg = isDown ? 'rgba(239,68,68,0.10)' : 'rgba(16,185,129,0.10)';
-  const border = isDown ? 'rgba(239,68,68,0.40)' : 'rgba(16,185,129,0.40)';
+  const bg = isDown ? 'rgba(239,68,68,0.10)' : 'rgba(14,159,110,0.10)';
+  const border = isDown ? 'rgba(239,68,68,0.40)' : 'rgba(14,159,110,0.40)';
   const label = isDown ? 'Host Down' : 'Host Pulih';
 
   return (

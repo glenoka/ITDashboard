@@ -79,8 +79,8 @@ export default function AddHostModal({ host, onClose, onSave }) {
                   key={t.value}
                   onClick={() => set('type', t.value)}
                   style={{
-                    background: form.type === t.value ? 'rgba(99,102,241,0.10)' : 'var(--input-bg)',
-                    border: `1px solid ${form.type === t.value ? 'rgba(99,102,241,0.40)' : 'var(--border)'}`,
+                    background: form.type === t.value ? 'rgba(239,68,68,0.10)' : 'var(--input-bg)',
+                    border: `1px solid ${form.type === t.value ? 'rgba(239,68,68,0.40)' : 'var(--border)'}`,
                     borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left',
                     transition: 'all 0.15s', boxShadow: form.type === t.value ? 'var(--glow)' : 'none',
                   }}
@@ -104,8 +104,8 @@ export default function AddHostModal({ host, onClose, onSave }) {
                   key={t.value}
                   onClick={() => set('category', t.value)}
                   style={{
-                    background: form.category === t.value ? 'rgba(16,185,129,0.10)' : 'var(--input-bg)',
-                    border: `1px solid ${form.category === t.value ? 'rgba(16,185,129,0.40)' : 'var(--border)'}`,
+                    background: form.category === t.value ? 'rgba(14,159,110,0.10)' : 'var(--input-bg)',
+                    border: `1px solid ${form.category === t.value ? 'rgba(14,159,110,0.40)' : 'var(--border)'}`,
                     borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left',
                     transition: 'all 0.15s', boxShadow: form.category === t.value ? 'var(--glow)' : 'none',
                   }}
@@ -120,7 +120,7 @@ export default function AddHostModal({ host, onClose, onSave }) {
                 onClick={() => set('category', '')}
                 style={{
                   background: 'var(--input-bg)',
-                  border: `1px dashed ${form.category !== 'Switch' && form.category !== 'Access Point' && form.category !== 'Website' && form.category !== 'Gateway' ? 'rgba(16,185,129,0.50)' : 'var(--border)'}`,
+                  border: `1px dashed ${form.category !== 'Switch' && form.category !== 'Access Point' && form.category !== 'Website' && form.category !== 'Gateway' ? 'rgba(14,159,110,0.50)' : 'var(--border)'}`,
                   borderRadius: 10, padding: '12px 14px', cursor: 'pointer', textAlign: 'left',
                   transition: 'all 0.15s',
                 }}
@@ -167,9 +167,9 @@ export default function AddHostModal({ host, onClose, onSave }) {
                   onClick={() => set('interval', iv.value)}
                   style={{
                     fontSize: 11.5, padding: '6px 14px', borderRadius: 999, cursor: 'pointer',
-                    background: form.interval === iv.value ? 'rgba(99,102,241,0.12)' : 'var(--input-bg)',
+                    background: form.interval === iv.value ? 'rgba(239,68,68,0.12)' : 'var(--input-bg)',
                     color: form.interval === iv.value ? 'var(--accent)' : 'var(--text-muted)',
-                    border: `1px solid ${form.interval === iv.value ? 'rgba(99,102,241,0.40)' : 'var(--border)'}`,
+                    border: `1px solid ${form.interval === iv.value ? 'rgba(239,68,68,0.40)' : 'var(--border)'}`,
                     fontFamily: 'inherit', fontWeight: form.interval === iv.value ? 700 : 500, transition: 'all 0.15s',
                   }}
                 >

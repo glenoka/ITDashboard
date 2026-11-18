@@ -169,7 +169,7 @@ export default function ChecklistPage() {
               style={{
                 fontSize: 11, padding: '7px 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
                 fontWeight: active ? 700 : 500,
-                background: active ? 'rgba(99,102,241,0.12)' : 'transparent',
+                background: active ? 'rgba(239,68,68,0.12)' : 'transparent',
                 color: active ? 'var(--accent)' : 'var(--text-muted)',
                 border: '1px solid ' + (active ? 'var(--accent)' : 'var(--border)'),
                 display: 'flex', alignItems: 'center', gap: 6,
@@ -229,8 +229,8 @@ export default function ChecklistPage() {
                   <div key={task.task_id}
                     onClick={() => { if (!saving) toggleTask(task.task_id, done); }}
                     style={{
-                      display: 'flex', gap: 12, background: done ? 'rgba(16,185,129,0.06)' : 'var(--card)',
-                      border: '1px solid ' + (done ? 'rgba(16,185,129,0.35)' : 'var(--border)'), borderRadius: 12,
+                      display: 'flex', gap: 12, background: done ? 'rgba(14,159,110,0.06)' : 'var(--card)',
+                      border: '1px solid ' + (done ? 'rgba(14,159,110,0.35)' : 'var(--border)'), borderRadius: 12,
                       padding: '12px 14px', cursor: saving ? 'wait' : 'pointer', alignItems: 'flex-start', flexShrink: 0,
                     }}>
                     <div style={{

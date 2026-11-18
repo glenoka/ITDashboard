@@ -5,16 +5,16 @@ const KEY = 'dashboard_it_theme';
 export function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#F2F5FA' : '#0B1220');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B1220' : '#F8FAFC');
 }
 
-const ThemeContext = createContext({ theme: 'dark', toggleTheme: () => {} });
+const ThemeContext = createContext({ theme: 'light', toggleTheme: () => {} });
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem(KEY) || 'dark';
-    } catch (e) { return 'dark'; }
+      return localStorage.getItem(KEY) || 'light';
+    } catch (e) { return 'light'; }
   });
 
   useEffect(() => {

@@ -10,7 +10,7 @@ const API = process.env.REACT_APP_API_URL || '';
 const STATUS_META = {
   pr:       { label: 'Pending', color: 'var(--warning)', bg: 'rgba(251,191,36,0.12)' },
   ordered:  { label: 'Dipesan', color: 'var(--info)', bg: 'rgba(59,130,246,0.12)' },
-  arrived:  { label: 'Tiba',    color: 'var(--success)', bg: 'rgba(16,185,129,0.12)' },
+  arrived:  { label: 'Tiba',    color: 'var(--success)', bg: 'rgba(14,159,110,0.12)' },
   cancelled:{ label: 'Batal',   color: 'var(--text-muted)', bg: 'rgba(100,116,139,0.15)' },
 };
 
@@ -278,7 +278,7 @@ export default function ProcurementPage({ wsRef }) {
               style={{
                 padding: '6px 14px', fontSize: 11, fontWeight: 700, borderRadius: 999, cursor: 'pointer',
                 border: filter === s.id ? '1px solid var(--accent)' : '1px solid var(--border)',
-                background: filter === s.id ? 'rgba(99,102,241,0.12)' : 'transparent',
+                background: filter === s.id ? 'rgba(239,68,68,0.12)' : 'transparent',
                 color: filter === s.id ? 'var(--accent)' : 'var(--text-muted)',
               }}>{s.label}</button>
           ))}
@@ -333,8 +333,8 @@ export default function ProcurementPage({ wsRef }) {
                     ]} />
                     {o.status === 'arrived' && !!o.asset_count && (
                       <span title="Aset sudah dibuat dari order ini" style={{
-                        display: 'inline-block', marginLeft: 6, background: 'rgba(99,102,241,0.10)',
-                        color: 'var(--accent)', border: '1px solid rgba(99,102,241,0.25)',
+                        display: 'inline-block', marginLeft: 6, background: 'rgba(239,68,68,0.10)',
+                        color: 'var(--accent)', border: '1px solid rgba(239,68,68,0.25)',
                         borderRadius: 999, padding: '3px 8px', fontSize: 9.5, fontWeight: 700,
                         fontFamily: 'var(--mono)',
                       }}>✓ {o.asset_count}</span>
