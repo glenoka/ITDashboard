@@ -230,6 +230,7 @@ export default function App() {
           onDelete={handleDeleteHost}
           onDetail={setDetailHost}
           onAdd={() => setShowAddModal(true)}
+          onNavigate={setActivePage}
         />
       )}
 
@@ -315,7 +316,7 @@ export default function App() {
       )}
 
       {/* Alert Toasts */}
-      <div style={{ position: 'fixed', top: 16, right: 16, display: 'flex', flexDirection: 'column', gap: 8, zIndex: 50, maxWidth: 340 }}>
+      <div style={{ position: 'fixed', top: 14, right: 14, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 50, maxWidth: 260 }}>
         {alerts.map(alert => (
           <AlertToast key={alert.id} alert={alert}
             onDismiss={() => setAlerts(prev => prev.filter(a => a.id !== alert.id))} />
