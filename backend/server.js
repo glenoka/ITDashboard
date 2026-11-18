@@ -668,20 +668,21 @@ function formatTgDate(d) {
   return String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0') + '/' + dt.getFullYear();
 }
 
-// /procurement — barang yang belum datang (status selain arrived/cancelled)
+// /procurement — hanya PR dengan status 'pr' (Pending)
 async function sendProcurementPending(chatId) {
   const orders = dbAll(
-    "SELECT * FROM it_orders WHERE status NOT IN ('arrived','cancelled') ORDER BY order_date ASC, id ASC"
+    "SELECT * FROM it_orders WHERE status = 'pr' ORDER BY order_date ASC, id ASC"
   );
-  const lines = [`<b>📦 List Item Pending ${formatTgDate(new Date())}</b>`, ''];
+  const lines = [`<b>📦 List PR Pending ${formatTgDate(new Date())}</b>`, ''];
   if (orders.length === 0) {
-    lines.push('Tidak ada barang pending. Semua sudah tiba. 🎉');
+    lines.push('Tidak ada PR pending. Semua sudah tiba. 🎉');
     return telegramSendText(chatId, lines.join('\n'));
   }
   orders.forEach((o, i) => {
-    lines.push(`${i + 1}. ${escapeHtml(o.item_name)} (${formatTgDate(o.order_date || o.created_at)})`);
+    const noPr = o.no_pr ? `<b>${escapeHtml(o.no_pr)}</b>` : '<i>(tanpa No PR)</i>';
+    lines.push(`${i + 1}. ${noPr} — ${escapeHtml(o.item_name)} (${formatTgDate(o.order_date || o.created_at)})`);
   });
-  lines.push('', `Total: <b>${orders.length}</b> barang pending`);
+  lines.push('', `Total: <b>${orders.length}</b> PR pending`);
   return telegramSendText(chatId, lines.join('\n'));
 }
 

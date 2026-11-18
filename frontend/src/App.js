@@ -16,6 +16,7 @@ import RuijiePage from './components/RuijiePage';
 import SOPPage from './components/SOPPage';
 import ChecklistPage from './components/ChecklistPage';
 import ProcurementPage from './components/ProcurementPage';
+import PasswordManagerPage from './components/PasswordManagerPage';
 import AssetPage from './components/AssetPage';
 import RemindersPage from './components/RemindersPage';
 import DashboardPage from './components/DashboardPage';
@@ -275,6 +276,10 @@ export default function App() {
 
       {activePage === 'procurement' && (
         <ProcurementPage wsRef={wsRef} />
+      )}
+
+      {activePage === 'password-manager' && (
+        <PasswordManagerPage />
       )}
 
       {activePage === 'asset' && (

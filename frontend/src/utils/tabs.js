@@ -8,6 +8,7 @@ export const ALL_TABS = [
   { id: 'unifi', icon: 'Network', label: 'UniFi' },
   { id: 'ruijie', icon: 'Router', label: 'Ruijie' },
   { id: 'procurement', icon: 'Package', label: 'PR/Order' },
+  { id: 'password-manager', icon: 'KeyRound', label: 'Password Manager' },
   { id: 'asset', icon: 'Boxes', label: 'Aset IT' },
   { id: 'reminders', icon: 'Bell', label: 'Reminder' },
   { id: 'sop', icon: 'FileText', label: 'SOP' },

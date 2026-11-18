@@ -45,8 +45,18 @@ export default function LiveModal({ cam, onClose }) {
         // HLS segments diakses via query token (hls.js tidak bisa kirim header auth)
         const hlsUrl = authUrl(startRes.data.url);
 
-        // 2. If pending, wait a bit more
-        if (startRes.data.pending) await new Promise(r => setTimeout(r, 3000));
+        // 2. Jika manifest belum siap (.ts belum terisi), tunggu & poll status hingga ready (maks 15s)
+        if (!startRes.data.ready) {
+          let ready = false;
+          for (let i = 0; i < 15 && !ready && !cancelled; i++) {
+            await new Promise(r => setTimeout(r, 1000));
+            if (cancelled) return;
+            try {
+              const st = await axios.get(`${API}/api/cctv/${cam.id}/stream/status`);
+              if (st.data && st.data.ready) ready = true;
+            } catch(e) {}
+          }
+        }
         if (cancelled) return;
 
         setPhase('loading');
@@ -58,6 +68,7 @@ export default function LiveModal({ cam, onClose }) {
         const video = videoRef.current;
         if (!video) return;
 
+        const token = localStorage.getItem('dashboard_it_token');
         if (Hls.isSupported()) {
           const hls = new Hls({
             enableWorker: true,
@@ -66,6 +77,15 @@ export default function LiveModal({ cam, onClose }) {
             maxBufferLength: 15,
             liveSyncDurationCount: 2,
             liveMaxLatencyDurationCount: 5,
+            manifestLoadingMaxRetry: 5,
+            manifestLoadingRetryDelay: 1000,
+            levelLoadingMaxRetry: 5,
+            levelLoadingRetryDelay: 1000,
+            fragLoadingMaxRetry: 6,
+            fragLoadingRetryDelay: 1000,
+            xhrSetup: (xhr) => {
+              if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            }
           });
           hlsRef.current = hls;
 
@@ -82,11 +102,19 @@ export default function LiveModal({ cam, onClose }) {
 
           hls.on(Hls.Events.ERROR, (event, data) => {
             if (data.fatal) {
+              if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                console.warn('[HLS] Recovering from network error...', data.details);
+                hls.startLoad();
+                return;
+              } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                console.warn('[HLS] Recovering from media error...', data.details);
+                hls.recoverMediaError();
+                return;
+              }
               setPhase('error');
               setErrMsg(`HLS error: ${data.type} — ${data.details}`);
             }
           });
-
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           // Safari native HLS
           video.src = hlsUrl;

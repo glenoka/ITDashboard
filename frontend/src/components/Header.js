@@ -23,6 +23,7 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
     unifi: 'UniFi Controller',
     ruijie: 'Ruijie Cloud',
     procurement: 'PR / Order — Market List',
+    'password-manager': 'Password Manager Host',
     asset: 'Inventaris Aset IT',
     history: 'Status History Log',
     sop: 'SOP & Policy IT',

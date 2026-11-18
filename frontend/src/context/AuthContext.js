@@ -10,6 +10,20 @@ axios.interceptors.request.use(cfg => {
   return cfg;
 });
 
+// Token hangus (mis. setelah backend restart) -> hapus & paksa login ulang
+// sekali saja, hindari loop pada endpoint auth/login yang memang balas 401.
+axios.interceptors.response.use(
+  r => r,
+  err => {
+    const url = err?.config?.url || '';
+    if (err?.response?.status === 401 && !url.includes('/api/auth/login')) {
+      localStorage.removeItem(TOKEN_KEY);
+      window.dispatchEvent(new Event('dashboard-it:unauthorized'));
+    }
+    return Promise.reject(err);
+  }
+);
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -22,6 +36,13 @@ export function AuthProvider({ children }) {
       .then(() => setChecking(false))
       .catch(() => { localStorage.removeItem(TOKEN_KEY); setToken(null); setChecking(false); });
   }, [token]);
+
+  // Dengarkan sinyal 401 dari interceptor -> paksa tampilkan login
+  useEffect(() => {
+    const onUnauthorized = () => { setToken(null); setChecking(false); };
+    window.addEventListener('dashboard-it:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('dashboard-it:unauthorized', onUnauthorized);
+  }, []);
 
   const login = async (password) => {
     const res = await axios.post(`${API}/api/auth/login`, { password });

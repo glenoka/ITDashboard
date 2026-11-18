@@ -14,7 +14,25 @@ const STATUS_META = {
   cancelled:{ label: 'Batal',   color: 'var(--text-muted)', bg: 'rgba(100,116,139,0.15)' },
 };
 
-const EMPTY_FORM = { id: null, no_pr: '', item_name: '', brand: '', qty: 1, unit: '', vendor: '', price: 0, order_date: '', est_arrival: '', status: 'pr', notes: '' };
+const LABEL_STYLE = { fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', display: 'block', marginBottom: 6 };
+
+// Tombol teks tanpa padding, mengikuti tampilan tombol lama.
+const LINK_BTN = { background: 'transparent', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 11, fontWeight: 700 };
+const LINK_BTN_DANGER = { ...LINK_BTN, color: 'var(--danger)' };
+
+const EMPTY_ITEM = { item_name: '', brand: '', qty: 1, unit: '', price: 0 };
+
+const EMPTY_GROUP = () => ({ no_pr: '', items: [{ ...EMPTY_ITEM }] });
+
+const EMPTY_FORM = {
+  id: null,
+  vendor: '',
+  order_date: '',
+  est_arrival: '',
+  status: 'pr',
+  notes: '',
+  groups: [EMPTY_GROUP()],
+};
 
 export default function ProcurementPage({ wsRef }) {
   const [orders, setOrders] = useState([]);
@@ -52,20 +70,69 @@ export default function ProcurementPage({ wsRef }) {
     return () => wsRef.current?.removeEventListener('message', onMsg);
   }, [wsRef, load]);
 
-  const openAdd = () => { setForm(EMPTY_FORM); setFormError(''); setShowForm(true); };
+  const openAdd = () => {
+    setForm({ ...EMPTY_FORM, groups: [EMPTY_GROUP()] });
+    setFormError('');
+    setShowForm(true);
+  };
   const openEdit = (o) => {
-    setForm({ ...EMPTY_FORM, ...o });
+    // Edit tetap satu record (backend menyimpan satu order per baris).
+    setForm({
+      ...EMPTY_FORM,
+      ...o,
+      groups: [{
+        no_pr: o.no_pr || '',
+        items: [{
+          item_name: o.item_name || '',
+          brand: o.brand || '',
+          qty: o.qty ?? 1,
+          unit: o.unit || '',
+          price: o.price ?? 0,
+        }],
+      }],
+    });
     setFormError('');
     setShowForm(true);
   };
 
   const save = async () => {
-    if (!form.item_name.trim()) { setFormError('Nama barang wajib diisi'); return; }
+    const groups = form.groups || [];
+    if (!groups.length) { setFormError('Minimal satu PR harus diisi'); return; }
+    for (const g of groups) {
+      if (!(g.items || []).length) { setFormError('Setiap PR harus punya minimal satu item'); return; }
+      if (g.items.some(it => !String(it.item_name || '').trim())) {
+        setFormError('Nama barang wajib diisi pada setiap item');
+        return;
+      }
+    }
     setSaving(true);
     try {
-      const payload = { ...form, qty: parseInt(form.qty) || 1, price: parseFloat(form.price) || 0 };
-      if (form.id) await axios.put(`${API}/api/orders/${form.id}`, payload);
-      else await axios.post(`${API}/api/orders`, payload);
+      const shared = {
+        vendor: form.vendor,
+        order_date: form.order_date,
+        est_arrival: form.est_arrival,
+        status: form.status,
+        notes: form.notes,
+      };
+      const normalize = (g, it) => ({
+        ...shared,
+        no_pr: g.no_pr,
+        item_name: String(it.item_name).trim(),
+        brand: it.brand,
+        qty: parseInt(it.qty) || 1,
+        unit: it.unit,
+        price: parseFloat(it.price) || 0,
+      });
+      if (form.id) {
+        await axios.put(`${API}/api/orders/${form.id}`, normalize(groups[0], groups[0].items[0]));
+      } else {
+        // Setiap blok PR berisi banyak item -> satu record backend per item.
+        for (const g of groups) {
+          for (const it of g.items) {
+            await axios.post(`${API}/api/orders`, normalize(g, it));
+          }
+        }
+      }
       setShowForm(false);
       load();
     } catch (e) {
@@ -128,13 +195,75 @@ export default function ProcurementPage({ wsRef }) {
 
   const field = (label, key, type = 'text', placeholder = '', span = false) => (
     <div style={span ? { gridColumn: '1 / -1' } : {}}>
-      <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', display: 'block', marginBottom: 6 }}>{label}</label>
+      <label style={LABEL_STYLE}>{label}</label>
       <input
         type={type}
         className="input"
         value={form[key] ?? ''}
         placeholder={placeholder}
         onChange={e => setField(key, e.target.value)}
+      />
+    </div>
+  );
+
+  const setGroupField = (gi, key, value) =>
+    setForm(f => ({
+      ...f,
+      groups: f.groups.map((g, i) => (i === gi ? { ...g, [key]: value } : g)),
+    }));
+
+  const setItemField = (gi, ii, key, value) =>
+    setForm(f => ({
+      ...f,
+      groups: f.groups.map((g, i) => (i === gi
+        ? { ...g, items: g.items.map((it, j) => (j === ii ? { ...it, [key]: value } : it)) }
+        : g)),
+    }));
+
+  const addGroup = () =>
+    setForm(f => ({ ...f, groups: [...(f.groups || []), EMPTY_GROUP()] }));
+
+  const removeGroup = (gi) =>
+    setForm(f => ({ ...f, groups: f.groups.filter((_, i) => i !== gi) }));
+
+  const addItem = (gi) =>
+    setForm(f => ({
+      ...f,
+      groups: f.groups.map((g, i) => (i === gi
+        ? { ...g, items: [...g.items, { ...EMPTY_ITEM }] }
+        : g)),
+    }));
+
+  const removeItem = (gi, ii) =>
+    setForm(f => ({
+      ...f,
+      groups: f.groups.map((g, i) => (i === gi
+        ? { ...g, items: g.items.filter((_, j) => j !== ii) }
+        : g)),
+    }));
+
+  const groupInput = (label, gi, key, type = 'text', placeholder = '') => (
+    <div>
+      <label style={LABEL_STYLE}>{label}</label>
+      <input
+        type={type}
+        className="input"
+        value={form.groups[gi][key] ?? ''}
+        placeholder={placeholder}
+        onChange={e => setGroupField(gi, key, e.target.value)}
+      />
+    </div>
+  );
+
+  const itemInput = (label, gi, ii, key, type = 'text', placeholder = '') => (
+    <div>
+      <label style={LABEL_STYLE}>{label}</label>
+      <input
+        type={type}
+        className="input"
+        value={form.groups[gi].items[ii][key] ?? ''}
+        placeholder={placeholder}
+        onChange={e => setItemField(gi, ii, key, e.target.value)}
       />
     </div>
   );
@@ -221,26 +350,26 @@ export default function ProcurementPage({ wsRef }) {
       {/* Add/Edit Modal */}
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="modal pop-in" style={{ maxWidth: 620, padding: 24 }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 16 }}>
+          <div className="modal pop-in" style={{ maxWidth: 820, padding: 24, maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
               {form.id ? 'Edit Order' : 'Buat Order / PR'}
             </div>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 16 }}>
+              {form.id
+                ? 'Ubah detail order ini.'
+                : 'Setiap blok adalah 1 PR. Klik + Tambah Baris untuk PR baru, lalu + Tambah Item untuk barang di PR tersebut.'}
+            </div>
+
+            {/* Field bersama untuk seluruh PR */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              {field('No PR', 'no_pr', 'text', 'cth: PR-2026-001')}
-              {field('Nama Barang *', 'item_name', 'text', 'cth: Laptop ThinkPad')}
-              {field('Brand', 'brand')}
-              <div>
-                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.04em', display: 'block', marginBottom: 6 }}>Jumlah</label>
-                <input type="number" className="input" min="1" value={form.qty} onChange={e => setField('qty', e.target.value)} />
-              </div>
-              {field('Satuan', 'unit', 'text', 'pcs')}
               {field('Vendor / Supplier', 'vendor')}
-              {field('Harga (Rp)', 'price', 'number', '0')}
               {field('Tgl Pesan', 'order_date', 'date')}
               {field('Estimasi Tiba', 'est_arrival', 'date')}
               {field('Catatan', 'notes', 'text', 'opsional', true)}
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ ...LABEL_STYLE, marginBottom: 0, marginRight: 4 }}>Status</span>
               {['pr', 'ordered', 'arrived', 'cancelled'].map(s => (
                 <button key={s} onClick={() => setField('status', s)} type="button"
                   style={{
@@ -251,11 +380,64 @@ export default function ProcurementPage({ wsRef }) {
                   }}>{STATUS_META[s].label}</button>
               ))}
             </div>
+
+            {/* Daftar PR: tiap blok punya No PR + item-itemnya */}
+            <div style={{ marginTop: 20, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
+                  Daftar PR {form.id ? '' : `(${form.groups.length})`}
+                </div>
+                {!form.id && (
+                  <button type="button" onClick={addGroup} style={LINK_BTN}>+ Tambah Baris</button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 14 }}>
+                {(form.groups || []).map((g, gi) => (
+                  <div key={gi} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent)' }}>PR {gi + 1}</span>
+                      {!form.id && form.groups.length > 1 && (
+                        <button type="button" onClick={() => removeGroup(gi)} title="Hapus PR ini"
+                          style={LINK_BTN_DANGER}>× Hapus PR</button>
+                      )}
+                    </div>
+
+                    {groupInput('No PR', gi, 'no_pr', 'text', 'cth: PR-2026-001')}
+
+                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed var(--border)' }}>
+                      {(g.items || []).map((it, ii) => (
+                        <div key={ii} style={{ marginBottom: 10 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)' }}>Item {ii + 1}</span>
+                            {!form.id && g.items.length > 1 && (
+                              <button type="button" onClick={() => removeItem(gi, ii)} title="Hapus item ini"
+                                style={LINK_BTN_DANGER}>× Hapus Item</button>
+                            )}
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 0.7fr 0.7fr 1fr', gap: 10 }}>
+                            {itemInput('Nama Barang *', gi, ii, 'item_name', 'text', 'cth: Laptop ThinkPad')}
+                            {itemInput('Brand', gi, ii, 'brand')}
+                            {itemInput('Qty', gi, ii, 'qty', 'number')}
+                            {itemInput('Satuan', gi, ii, 'unit', 'text', 'pcs')}
+                            {itemInput('Harga (Rp)', gi, ii, 'price', 'number', '0')}
+                          </div>
+                        </div>
+                      ))}
+                      {!form.id && (
+                        <button type="button" onClick={() => addItem(gi)} style={LINK_BTN}>+ Tambah Item</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {formError && (
               <div style={{ marginTop: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', color: 'var(--danger)', borderRadius: 10, padding: '9px 12px', fontSize: 11.5 }}>{formError}</div>
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
-              <button className="btn-ghost" onClick={() => setShowForm(false)} style={{ fontSize: 12 }}>Batal</button>
+              <button className="btn-ghost" onClick={() => setShowForm(false)} style={{ fontSize: 12, padding: '7px 14px' }}>Batal</button>
               <button className="btn-primary" onClick={save} disabled={saving} style={{ fontSize: 12 }}>{saving ? 'Menyimpan...' : 'Simpan'}</button>
             </div>
           </div>
