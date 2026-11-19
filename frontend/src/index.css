@@ -240,6 +240,38 @@ tbody tr:hover td { background: var(--hover); }
   overflow: hidden;
 }
 
+/* Legacy modal classes — still used by Password Manager, host/CCTV/asset
+   forms, checklist manager, and ConfirmModal. Kept alongside the newer
+   .modal-backdrop/.modal-card pair so every modal renders as an overlay. */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: fade-in 0.15s var(--ease);
+}
+.modal {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  color: var(--text);
+  width: 100%; max-width: 560px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal.pop-in { animation: pop-in 0.18s var(--ease); }
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+@media (max-width: 640px) {
+  .modal-overlay { padding: 12px; }
+  .modal { max-height: calc(100vh - 24px); border-radius: var(--radius-sm); }
+}
+
 /* ── Chart canvas crispness ───────────────────────────────────── */
 canvas { image-rendering: auto; }
 
