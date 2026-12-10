@@ -7,10 +7,26 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
   const [time, setTime] = useState(new Date());
   const [mobileOpen, setMobileOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+
   useEffect(() => {
     const t = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Drawer: tutup dengan Escape + kunci scroll latar selama terbuka
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
+    const prevOverflow = document.body.style.overflow;
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
+  const go = (id) => { onChangePage(id); setMobileOpen(false); };
 
   const wsColor = wsStatus === 'connected' ? 'var(--success)' : wsStatus === 'connecting' ? 'var(--warning)' : 'var(--danger)';
   const wsLabel = wsStatus === 'connected' ? 'Live' : wsStatus === 'connecting' ? 'Menghubung' : 'Offline';
@@ -39,9 +55,7 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* Brand */}
       <div className="flex items-center gap-3" style={{ padding: '20px 18px 18px' }}>
-        <div style={{ width: 36, height: 36, flexShrink: 0, background: 'var(--accent)', borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-          <Icon name="Hexagon" size={20} />
-        </div>
+        <img src="/logo.png" alt="Dashboard IT" style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 10, objectFit: 'cover' }} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontFamily: 'var(--ui-heading)', fontWeight: 700, fontSize: 15, color: 'var(--text)', lineHeight: 1.1, whiteSpace: 'nowrap' }}>Dashboard IT</div>
           <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 500, letterSpacing: '0.1em', marginTop: 3, whiteSpace: 'nowrap' }}>SYSTEM MONITORING</div>
@@ -58,7 +72,7 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
         {TABS.map(tab => {
           const isActive = activePage === tab.id;
           return (
-            <button key={tab.id} onClick={() => { onChangePage(tab.id); setMobileOpen(false); }}
+            <button key={tab.id} onClick={() => go(tab.id)}
               className="nav-item"
               style={{
                 display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '10px 12px', marginBottom: 2,
@@ -108,24 +122,33 @@ export default function Header({ wsStatus, notifStatus, onRequestNotif, activePa
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside style={{ position: 'fixed', top: 0, left: 0, bottom: 0, width: 'var(--sidebar-w)', background: 'var(--sidebar, #FFFFFF)', borderRight: '1px solid var(--border)', zIndex: 40 }}>
+      {/* Desktop sidebar — disembunyikan lewat CSS di bawah 641px */}
+      <aside className="app-sidebar" style={{ position: 'fixed', top: 0, left: 0, bottom: 0, width: 'var(--sidebar-w)', background: 'var(--sidebar, #FFFFFF)', borderRight: '1px solid var(--border)', zIndex: 40 }}>
         {sidebar}
       </aside>
 
-      {/* Mobile header */}
-      <div className="sm:hidden" style={{ position: 'sticky', top: 0, zIndex: 40, background: 'var(--card)', borderBottom: '1px solid var(--border)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="flex items-center gap-2">
-          <div style={{ width: 30, height: 30, background: 'var(--accent)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-            <Icon name="Hexagon" size={18} />
-          </div>
-          <span style={{ fontFamily: 'var(--ui-heading)', fontWeight: 700, fontSize: 14 }}>Dashboard IT</span>
+      {/* Mobile top bar — hanya tampil di bawah 641px (display diatur CSS) */}
+      <div className="mobile-topbar">
+        <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+          <img src="/logo.png" alt="Dashboard IT" style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, objectFit: 'cover' }} />
+          <span style={{ fontFamily: 'var(--ui-heading)', fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {PAGE_TITLES[activePage] || 'Dashboard IT'}
+          </span>
         </div>
-        <button onClick={() => setMobileOpen(v => !v)} title="Menu" style={iconBtn}><Icon name={mobileOpen ? 'X' : 'Menu'} size={18} /></button>
+        <button
+          onClick={() => setMobileOpen(v => !v)}
+          title={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+          aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+          aria-expanded={mobileOpen}
+          style={{ ...iconBtn, flexShrink: 0 }}
+        >
+          <Icon name={mobileOpen ? 'X' : 'Menu'} size={18} />
+        </button>
       </div>
+
       {mobileOpen && (
-        <div className="sm:hidden" style={{ position: 'fixed', inset: 0, zIndex: 39, background: 'rgba(15,23,42,0.35)' }} onClick={() => setMobileOpen(false)}>
-          <aside style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 'var(--sidebar-w)', background: 'var(--card)' }} onClick={e => e.stopPropagation()}>
+        <div className="mobile-drawer" onClick={() => setMobileOpen(false)}>
+          <aside className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
             {sidebar}
           </aside>
         </div>

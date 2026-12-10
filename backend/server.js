@@ -1084,7 +1084,7 @@ async function handleTelegramMessage(msg) {
   if (text.startsWith('/')) clearTelegramOrderState(msg.chat.id);
 
   const [cmdRaw, ...rest] = text.split(/\s+/);
-  const cmd = String(cmdRaw || '').toLowerCase();
+  const cmd = String(cmdRaw || '').toLowerCase().replace(/@[a-z0-9_]+$/i, '');
 
   if (cmd === '/cancel') return telegramSendText(msg.chat.id, '🚫 Dibatalkan.');
   if (cmd === '/start' || cmd === '/help') {
@@ -1291,12 +1291,39 @@ function stopTelegramPolling() {
   if (telegramPolling) { clearTimeout(telegramPolling); telegramPolling = null; }
 }
 
-function startTelegramPolling() {
+function syncTelegramCommands() {
+  const commands = [
+    { command: 'procurement', description: 'List barang PR/Order yang belum datang' },
+    { command: 'order_add', description: 'Tambah PR/Order baru' },
+    { command: 'project', description: 'List project pending' },
+    { command: 'project_add', description: 'Tambah project task baru' },
+    { command: 'cctv', description: 'Daftar kamera CCTV & snapshot' },
+    { command: 'reminder', description: 'List reminder maintenance aset aktif' },
+    { command: 'status', description: 'Ringkasan host, CCTV, UniFi, Ruijie & order' },
+    { command: 'stats', description: 'Ringkasan sistem & bandwidth' },
+    { command: 'report', description: 'Laporan harian' },
+    { command: 'ping', description: 'Ping host/IP' },
+    { command: 'help', description: 'Bantuan daftar perintah' },
+  ];
+  telegramApi('setMyCommands', { commands }).catch(e =>
+    console.warn('[telegram] setMyCommands gagal:', e && e.message)
+  );
+}
+
+async function startTelegramPolling() {
   stopTelegramPolling();
   const s = getTelegramSettings();
   if (!s.enabled || !s.bot_token || !s.chat_id) return;
+  syncTelegramCommands();
   const gen = ++telegramPollingGen;
   let offset = null;
+
+  try {
+    await telegramApi('deleteWebhook', { drop_pending_updates: false });
+  } catch (e) {
+    console.warn('[telegram] deleteWebhook gagal:', e && e.message);
+  }
+  if (telegramPollingGen !== gen) return;
 
   const tick = async () => {
     if (telegramPollingGen !== gen) return;
@@ -1315,7 +1342,12 @@ function startTelegramPolling() {
         console.error('[telegram] polling dihentikan, token tidak valid:', data.description);
         return;
       }
-    } catch (e) { /* timeout / network — lanjut */ }
+    } catch (e) {
+      const code = e && (e.response?.status || e.code);
+      if (code && code !== 'ECONNABORTED' && code !== 'ETIMEDOUT') {
+        console.warn('[telegram] getUpdates error:', code, e?.response?.data?.description || e.message);
+      }
+    }
     if (telegramPollingGen === gen) telegramPolling = setTimeout(tick, 500);
   };
   tick();

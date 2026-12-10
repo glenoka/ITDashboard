@@ -177,17 +177,29 @@ export default function ProcurementPage({ wsRef }) {
     setArrivingId(null);
   };
 
-  const doExport = () => {
-    const headers = ['No PR', 'Barang', 'Brand', 'Qty', 'Vendor', 'Harga', 'Tgl Pesan', 'Estimasi Tiba', 'Status'];
-    const rows = orders.map(o => [
-      o.no_pr || '-', o.item_name, o.brand || '-', `${o.qty}${o.unit ? ' ' + o.unit : ''}`,
-      o.vendor || '-', rupiah(o.price), fmtID(o.order_date), fmtID(o.est_arrival), STATUS_META[o.status]?.label || o.status,
-    ]);
-    const markdown = toMarkdownTable({
-      title: `Daftar PR/Order (${new Date().toLocaleDateString('id-ID')})`,
-      subtitle: `Total ${orders.length} item — status: ${filter === 'all' ? 'semua' : STATUS_META[filter]?.label}`,
-      headers, rows,
+  const doExport = async () => {
+    let source = orders;
+    try {
+      const params = {};
+      if (q) params.q = q;
+      const res = await axios.get(`${API}/api/orders`, { params });
+      source = res.data || [];
+    } catch (e) {
+      // fallback ke data yang sudah dimuat
+    }
+    const pending = source.filter(o => !String(o.no_pr || '').trim());
+    const lines = pending.map((o, i) => {
+      const tgl = fmtID(o.order_date);
+      return `${i + 1}. ${o.item_name}${tgl && tgl !== '-' ? ` — ${tgl}` : ''}`;
     });
+    const markdown = [
+      `*Daftar PR/Order — Pending No PR*`,
+      `Tanggal: ${new Date().toLocaleDateString('id-ID')}`,
+      '',
+      lines.length ? lines.join('\n') : '- (tidak ada data)',
+      '',
+      `Jumlah: ${pending.length} item`,
+    ].join('\n');
     setExportData({ title: 'Export Markdown — PR/Order', markdown });
   };
 

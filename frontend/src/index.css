@@ -42,6 +42,7 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --sidebar-w: 244px;
+  --topbar-h: 52px;
 }
 
 [data-theme='dark'] {
@@ -113,7 +114,12 @@ button, a, input, textarea, select, .card, [role='button'], .nav-item, .table-ro
 .mono { font-family: var(--mono); }
 
 /* ── Buttons & inputs ─────────────────────────────────────────── */
-.btn {
+/* .btn-primary / .btn-ghost / .btn-danger are frequently used WITHOUT .btn,
+   so every variant carries the full base style itself. */
+.btn,
+.btn-primary,
+.btn-ghost,
+.btn-danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -126,9 +132,21 @@ button, a, input, textarea, select, .card, [role='button'], .nav-item, .table-ro
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
+  cursor: pointer;
+  text-align: center;
 }
-.btn:hover { background: var(--hover); border-color: var(--border-strong); }
-.btn:active { transform: translateY(1px); }
+.btn:hover,
+.btn-primary:hover,
+.btn-ghost:hover,
+.btn-danger:hover { background: var(--hover); border-color: var(--border-strong); }
+.btn:active,
+.btn-primary:active,
+.btn-ghost:active,
+.btn-danger:active { transform: translateY(1px); }
+.btn:disabled,
+.btn-primary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
 .btn-ghost { background: transparent; border-color: transparent; }
@@ -1076,3 +1094,193 @@ canvas { image-rendering: auto; }
   transition: background 140ms var(--ease), color 140ms var(--ease);
 }
 .ov-more:hover { background: var(--hover); color: var(--text); }
+
+/* ════════════════════════════════════════════════════════════════
+   RESPONSIVE SHELL — sidebar desktop, top bar + drawer mobile
+   ════════════════════════════════════════════════════════════════ */
+.app-sidebar { display: block; }
+
+.mobile-topbar {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  min-height: var(--topbar-h);
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Overlay + panel. z-index stays below .mobile-topbar so the
+   hamburger button (which turns into an X) remains clickable. */
+.mobile-drawer {
+  display: none;
+  position: fixed;
+  top: var(--topbar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 44;
+  background: rgba(15, 23, 42, 0.45);
+  animation: fade-in 160ms var(--ease) both;
+}
+
+.mobile-drawer-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--sidebar-w), 84vw);
+  max-width: 320px;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  box-shadow: 8px 0 32px rgba(15, 23, 42, 0.18);
+  animation: drawer-in 200ms var(--ease) both;
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
+@media (max-width: 640px) {
+  .app-sidebar { display: none; }
+  .mobile-topbar { display: flex; }
+  .mobile-drawer { display: block; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LOGIN PAGE
+   ════════════════════════════════════════════════════════════════ */
+.login-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  padding: 24px 16px;
+  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.login-glow-top {
+  top: -120px;
+  right: -80px;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.16), transparent 70%);
+}
+.login-glow-bottom {
+  bottom: -140px;
+  left: -100px;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.08), transparent 70%);
+}
+
+.login-card {
+  position: relative;
+  margin: auto;
+  width: 100%;
+  max-width: 400px;
+  padding: clamp(22px, 6vw, 36px);
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.login-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* the field must span the full card width, same as the button */
+.login-input {
+  display: block;
+  width: 100%;
+  padding: 11px 14px;
+}
+
+.login-submit {
+  display: flex;
+  width: 100%;
+  margin-top: 22px;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+
+.login-foot {
+  margin-top: 20px;
+  font-size: 11px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  /* 16px stops iOS Safari from zooming into the password field */
+  .login-input { font-size: 16px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Missing utility helpers (used in JSX but never defined)
+   ════════════════════════════════════════════════════════════════ */
+.p-4 { padding: 16px; }
+.p-5 { padding: 20px; }
+.p-6 { padding: 24px; }
+.px-5 { padding-left: 20px; padding-right: 20px; }
+.px-6 { padding-left: 24px; padding-right: 24px; }
+.py-4 { padding-top: 16px; padding-bottom: 16px; }
+.py-6 { padding-top: 24px; padding-bottom: 24px; }
+.pb-5 { padding-bottom: 20px; }
+.gap-0 { gap: 0; }
+.gap-1 { gap: 4px; }
+.gap-1\.5 { gap: 6px; }
+.gap-3 { gap: 12px; }
+.mt-4 { margin-top: 16px; }
+.mb-1 { margin-bottom: 4px; }
+.mb-1\.5 { margin-bottom: 6px; }
+.mb-3 { margin-bottom: 12px; }
+.mb-3\.5 { margin-bottom: 14px; }
+.mb-5 { margin-bottom: 20px; }
+.mx-auto { margin-left: auto; margin-right: auto; }
+.items-start { align-items: flex-start; }
+.justify-end { justify-content: flex-end; }
+.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.max-w-screen-2xl { width: 100%; max-width: 1536px; }
+.h-2 { height: 8px; }
+.w-2 { width: 8px; }
+.rounded-full { border-radius: 999px; }
+.space-y-5 > * + * { margin-top: 20px; }
+.space-y-6 > * + * { margin-top: 24px; }
+.border-t { border-top: 1px solid var(--border); }
+
+@media (min-width: 768px) {
+  .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.97) translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.pop-in { animation: pop-in 180ms var(--ease) both; }
+
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.3); opacity: 0.6; }
+}
+.pulse-dot { animation: pulse-dot 1.8s var(--ease) infinite; }
