@@ -12,6 +12,7 @@ export const ALL_TABS = [
   { id: 'sop', icon: 'FileText', label: 'SOP' },
   { id: 'checklist', icon: 'ListChecks', label: 'Checklist' },
   { id: 'history', icon: 'History', label: 'History' },
+  { id: 'backup', icon: 'Database', label: 'Backup DB' },
 ];
 
 export function loadHiddenTabs() {

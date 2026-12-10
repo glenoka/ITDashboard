@@ -17,6 +17,7 @@ import ChecklistPage from './components/ChecklistPage';
 import ProcurementPage from './components/ProcurementPage';
 import AssetPage from './components/AssetPage';
 import RemindersPage from './components/RemindersPage';
+import BackupPage from './components/BackupPage';
 import DashboardPage from './components/DashboardPage';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import SettingsModal from './components/SettingsModal';
@@ -286,6 +287,10 @@ export default function App() {
 
       {activePage === 'checklist' && (
         <ChecklistPage />
+      )}
+
+      {activePage === 'backup' && (
+        <BackupPage />
       )}
 
       {(showAddModal || editHost) && (

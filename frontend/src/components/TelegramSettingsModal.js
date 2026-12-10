@@ -186,7 +186,7 @@ export default function TelegramSettingsModal({ onClose }) {
                 </div>
               </div>
               <div style={{ fontSize: 9.5, color: 'var(--text-faint)', marginTop: 8 }}>
-                Rotasi backup: 14 file. Waktu dikirim sesuai jam server.
+                Backup tersimpan di server (folder backup_database), otomatis dihapus setelah 7 hari. Waktu dikirim sesuai jam server.
               </div>
             </div>
 

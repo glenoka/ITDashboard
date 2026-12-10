@@ -202,7 +202,7 @@ Bot hanya bisa mengirim pesan ke akun/group yang sudah "menekan Start". Untuk me
 
 ### Backup & Laporan Otomatis
 
-- **Backup DB** setiap pukul **02:00** (waktu server): `noc.db` di-*gzip* → dikirim ke chat Telegram → disimpan di `backend/backups/` dengan **rotasi 14 file** terbaru. Perintah `/backup` untuk backup manual.
+- **Backup DB** setiap pukul **02:00** (waktu server): `noc.db` di-*gzip* → disimpan di `backend/backup_database/` (folder dibuat bila belum ada, file berusia lebih dari **7 hari** otomatis dihapus) → dikirim ke chat Telegram. Perintah `/backup` untuk backup manual via Telegram, atau lewat menu **Backup DB** di web (tombol *Backup Sekarang*, daftar, download, hapus).
 - **Laporan harian** setiap pukul **07:00**: ringkasan status host/CCTV, PR/Order pending, checklist/project belum selesai, serta CPU/RAM/Disk. Perintah `/report` untuk laporan on-demand.
 
 ### Cara Kerja & Catatan Penting

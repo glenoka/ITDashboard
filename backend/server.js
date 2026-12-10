@@ -808,42 +808,69 @@ async function consumeTelegramOrderInput(chatId, text) {
   return true;
 }
 
-// ── Backup DB harian + kirim ke Telegram ─────────────────────────────────────
-const BACKUP_DIR = path.join(__dirname, 'backups');
-const BACKUP_KEEP = 14;
+// ── Backup DB: folder backup_database di server, retensi 7 hari ─────────────
+const BACKUP_DIR = path.join(__dirname, 'backup_database');
+const BACKUP_RETENTION_DAYS = 7;
+const BACKUP_FILE_RE = /^noc-backup-.*\.db\.gz$/;
 
 function ensureBackupDir() {
   if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
 }
 
+// Hapus file backup yang lebih tua dari retensi (berdasarkan mtime).
+function pruneOldBackups() {
+  ensureBackupDir();
+  const cutoff = Date.now() - BACKUP_RETENTION_DAYS * 24 * 3600 * 1000;
+  let deleted = 0;
+  for (const f of fs.readdirSync(BACKUP_DIR).filter(x => BACKUP_FILE_RE.test(x))) {
+    const full = path.join(BACKUP_DIR, f);
+    if (fs.statSync(full).mtimeMs < cutoff) { fs.unlinkSync(full); deleted++; }
+  }
+  return deleted;
+}
+
+function listBackupFiles() {
+  ensureBackupDir();
+  return fs.readdirSync(BACKUP_DIR)
+    .filter(f => BACKUP_FILE_RE.test(f))
+    .map(f => {
+      const st = fs.statSync(path.join(BACKUP_DIR, f));
+      return { file: f, size: st.size, modified_at: st.mtime.toISOString() };
+    })
+    .sort((a, b) => b.modified_at.localeCompare(a.modified_at));
+}
+
+// Buat 1 file backup dari snapshot memori langsung (bukan baca ulang file) →
+// selalu konsisten & tidak membebani disk. manual=true → nama file pakai jam.
+function createBackupFile(manual) {
+  saveDB();
+  const buf = Buffer.from(db.export());
+  const gz = zlib.gzipSync(buf, { level: 9 });
+  const now = new Date();
+  const p2 = (n) => String(n).padStart(2, '0');
+  const ymd = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+  const fname = manual
+    ? `noc-backup-${ymd}-${p2(now.getHours())}${p2(now.getMinutes())}${p2(now.getSeconds())}.db.gz`
+    : `noc-backup-${ymd}.db.gz`;
+  ensureBackupDir();
+  fs.writeFileSync(path.join(BACKUP_DIR, fname), gz);
+  pruneOldBackups();
+  return { fname, size: gz.length, gz };
+}
+
 async function runDailyBackup() {
   try {
-    saveDB();
-    // Backup dari snapshot memori langsung (bukan baca ulang file) → selalu
-    // konsisten & tidak membebani disk.
-    const buf = Buffer.from(db.export());
-    const gz = zlib.gzipSync(buf, { level: 9 });
+    const { fname, size, gz } = createBackupFile(false);
     const now = new Date();
-    const ymd = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
-    const fname = `noc-backup-${ymd}.db.gz`;
-    ensureBackupDir();
-    fs.writeFileSync(path.join(BACKUP_DIR, fname), gz);
-
-    // rotasi: hanya simpan BACKUP_KEEP file terbaru
-    const files = fs.readdirSync(BACKUP_DIR).filter(f => /^noc-backup-.*\.db\.gz$/.test(f)).sort();
-    while (files.length > BACKUP_KEEP) {
-      const del = files.shift();
-      fs.unlinkSync(path.join(BACKUP_DIR, del));
-    }
 
     const s = getTelegramSettings();
     if (s.enabled && s.bot_token && s.chat_id) {
-      const caption = `<b>🗄️ Backup Database</b>\n📅 ${formatTgDate(now)}\n💾 ${(gz.length / 1048576).toFixed(2)} MB (gzip)\n🗑️ Rotasi: keep ${BACKUP_KEEP} file`;
+      const caption = `<b>🗄️ Backup Database</b>\n📅 ${formatTgDate(now)}\n💾 ${(size / 1048576).toFixed(2)} MB (gzip)\n🗑️ Retensi: ${BACKUP_RETENTION_DAYS} hari di server`;
       for (const id of String(s.chat_id).split(',').map(x => x.trim()).filter(Boolean)) {
         await telegramSendDocument(id, gz, fname, caption);
       }
     }
-    console.log(`[backup] selesai: ${fname} (${(gz.length / 1048576).toFixed(2)} MB gzip)`);
+    console.log(`[backup] selesai: ${fname} (${(size / 1048576).toFixed(2)} MB gzip)`);
     return fname;
   } catch (e) {
     console.error('[backup] gagal:', e.message);
@@ -1557,6 +1584,46 @@ app.put('/api/settings/schedule', (req, res) => {
   const bm = Math.min(59, Math.max(0, parseInt(backup_minute) || 0));
   dbRun('UPDATE schedule_settings SET report_hour=?, report_minute=?, backup_hour=?, backup_minute=? WHERE id=1', [rh, rm, bh, bm]);
   res.json({ ok: true, report_hour: rh, report_minute: rm, backup_hour: bh, backup_minute: bm });
+});
+
+// ── BACKUP DB API (menu Backup DB di web) ────────────────────────────────────
+// Mulai validasi nama file: hanya basename polos berpola noc-backup-*.db.gz
+// di folder backup_database — tidak bisa keluar folder (../).
+function resolveBackupFile(name) {
+  if (!name || !BACKUP_FILE_RE.test(name) || path.basename(name) !== name) return null;
+  const full = path.join(BACKUP_DIR, name);
+  return fs.existsSync(full) ? full : null;
+}
+
+app.get('/api/backup/list', (req, res) => {
+  try {
+    pruneOldBackups();
+    res.json({ ok: true, retention_days: BACKUP_RETENTION_DAYS, files: listBackupFiles() });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/backup/run', (req, res) => {
+  try {
+    const { fname, size } = createBackupFile(true);
+    console.log(`[backup] manual: ${fname} (${(size / 1048576).toFixed(2)} MB gzip)`);
+    res.json({ ok: true, file: fname, size });
+  } catch (e) {
+    console.error('[backup] manual gagal:', e.message);
+    res.status(500).json({ error: 'Gagal membuat backup: ' + e.message });
+  }
+});
+
+app.get('/api/backup/download/:file', (req, res) => {
+  const full = resolveBackupFile(req.params.file);
+  if (!full) return res.status(404).json({ error: 'File backup tidak ditemukan' });
+  res.download(full);
+});
+
+app.delete('/api/backup/:file', (req, res) => {
+  const full = resolveBackupFile(req.params.file);
+  if (!full) return res.status(404).json({ error: 'File backup tidak ditemukan' });
+  fs.unlinkSync(full);
+  res.json({ ok: true });
 });
 
 // ── ASSET REMINDERS API ──────────────────────────────────────────────────────
