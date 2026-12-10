@@ -1,14 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Line, Doughnut } from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
 import axios from 'axios';
 import {
   Chart as ChartJS, CategoryScale, LinearScale, PointElement,
-  LineElement, Title, Tooltip, Legend, Filler, ArcElement
+  LineElement, Title, Tooltip, Legend, Filler
 } from 'chart.js';
-import { useTheme } from '../context/ThemeContext';
 import Icon from './Icon';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler, ArcElement);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
 const API = process.env.REACT_APP_API_URL || '';
 
@@ -16,22 +15,17 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#64748B';
 }
 
-export default function ChartsPanel({ hosts, alerts }) {
-  const { theme } = useTheme();
+export default function ChartsPanel({ hosts = [], alerts = [] }) {
   const [selectedHostId, setSelectedHostId] = useState(null);
   const [latencyHistory, setLatencyHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const accent = cssVar('--accent');
-  const danger = cssVar('--danger');
-  const success = cssVar('--success');
   const muted = cssVar('--text-muted');
   const faint = cssVar('--text-faint');
   const text = cssVar('--text');
   const border = cssVar('--border');
   const card2 = cssVar('--card-2');
-  const info = cssVar('--info');
-  const warning = cssVar('--warning');
 
   // Set default selected host
   useEffect(() => {
@@ -61,20 +55,9 @@ export default function ChartsPanel({ hosts, alerts }) {
     return () => clearInterval(t);
   }, [selectedHostId, loadHistory]);
 
-  // Doughnut data
   const upCount = hosts.filter(h => h.status === 'UP').length;
   const downCount = hosts.filter(h => h.status === 'DOWN').length;
   const unknownCount = hosts.filter(h => !h.status || h.status === 'UNKNOWN').length;
-
-  const doughnutData = {
-    labels: ['Up', 'Down', 'Unknown'],
-    datasets: [{
-      data: [upCount || 0, downCount || 0, unknownCount || 0],
-      backgroundColor: [success + '33', danger + '33', muted + '33'],
-      borderColor: [success, danger, muted],
-      borderWidth: 2,
-    }]
-  };
 
   // Filter valid latency points
   const validHistory = latencyHistory.filter(l => l.latency != null && l.latency > 0);
@@ -132,38 +115,24 @@ export default function ChartsPanel({ hosts, alerts }) {
     }
   };
 
-  const doughnutOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    cutout: '72%',
-    plugins: {
-      legend: {
-        position: 'bottom',
-        labels: { padding: 12, usePointStyle: true, pointStyleWidth: 8, color: muted, font: { size: 11 } }
-      },
-      tooltip: { backgroundColor: card2, borderColor: border, borderWidth: 1, titleColor: text, bodyColor: text }
-    }
-  };
-
   const selectedHost = hosts.find(h => h.id === selectedHostId);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div className="dash-chart-grid">
       {/* Latency Chart */}
-      <div className="card xl:col-span-2 p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>Riwayat Latency</span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)', background: 'var(--hover)', padding: '2px 8px', borderRadius: 999 }}>1 jam</span>
-            {loading && <span style={{ fontSize: 10, color: 'var(--warning)' }}>memuat...</span>}
+      <div className="card chart-main">
+        <div className="chart-head">
+          <div className="chart-head-left">
+            <span className="chart-title">Riwayat Latency</span>
+            <span className="badge badge-neutral">1 jam</span>
+            {loading && <span className="chart-note tone-warning">memuat…</span>}
             {!loading && validHistory.length > 0 && (
-              <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>{validHistory.length} titik data</span>
+              <span className="chart-note">{validHistory.length} titik data</span>
             )}
           </div>
           {hosts.length > 0 && (
             <select
-              className="input"
-              style={{ width: 'auto', padding: '6px 10px', fontSize: 12, cursor: 'pointer' }}
+              className="input chart-select"
               value={selectedHostId || ''}
               onChange={e => {
                 setLatencyHistory([]);
@@ -177,63 +146,90 @@ export default function ChartsPanel({ hosts, alerts }) {
           )}
         </div>
 
-        {/* Selected host info */}
         {selectedHost && (
-          <div className="flex items-center gap-4 mb-3 px-1 flex-wrap">
-            <span style={{ fontSize: 11, color: 'var(--text-faint)', fontFamily: 'var(--mono)' }}>{selectedHost.target}</span>
+          <div className="chart-host-meta">
+            <span className="mono faint">{selectedHost.target}</span>
             {selectedHost.status && (
-              <span style={{
-                fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
-                background: selectedHost.status === 'UP' ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)',
-                color: selectedHost.status === 'UP' ? 'var(--success)' : 'var(--danger)',
-              }}>
+              <span className={`badge badge-${selectedHost.status === 'UP' ? 'success' : 'danger'}`}>
                 {selectedHost.status === 'UP' ? 'Up' : 'Down'}
               </span>
             )}
             {selectedHost.latency && (
-              <span style={{ fontSize: 10, color: 'var(--warning)' }}>
-                Saat ini: {Math.round(selectedHost.latency)}ms
-              </span>
+              <span className="chart-note tone-warning">Saat ini: {Math.round(selectedHost.latency)}ms</span>
             )}
           </div>
         )}
 
-        <div style={{ height: 180 }}>
+        <div className="chart-canvas">
           {validHistory.length > 0 ? (
             <Line data={lineData} options={lineOptions} />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 8 }}>
-              <Icon name="RadioTower" size={22} color="var(--text-faint)" />
-              <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-                {loading ? 'Memuat data...' : hosts.length === 0 ? 'Tambahkan host untuk monitoring' : 'Mengumpulkan data latency...'}
+            <div className="empty-state empty-state-sm">
+              <span className="empty-icon">
+                <Icon name="RadioTower" size={20} />
               </span>
+              <div className="empty-text">
+                {loading ? 'Memuat data…' : hosts.length === 0 ? 'Tambahkan host untuk monitoring' : 'Mengumpulkan data latency…'}
+              </div>
               {!loading && hosts.length > 0 && (
-                <span style={{ color: 'var(--text-faint)', fontSize: 11 }}>
-                  Data muncul setelah beberapa siklus monitoring
-                </span>
+                <div className="empty-hint">Data muncul setelah beberapa siklus monitoring</div>
               )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Host Status Doughnut */}
-      <div className="card p-4">
-        <div className="mb-4">
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>Status Host</span>
+      {/* Status breakdown */}
+      <div className="card chart-side">
+        <div className="chart-head">
+          <span className="chart-title">Status Host</span>
+          <span className="badge badge-neutral">{hosts.length}</span>
         </div>
-        <div style={{ height: 200, position: 'relative' }}>
-          <Doughnut data={doughnutData} options={doughnutOptions} />
-          <div style={{
-            position: 'absolute', top: '38%', left: '50%', transform: 'translate(-50%, -50%)',
-            textAlign: 'center', pointerEvents: 'none'
-          }}>
-            <div style={{ fontSize: 24, fontWeight: 700, color: text, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-              {hosts.length > 0 ? Math.round((upCount / hosts.length) * 100) : 0}%
+
+        <div className="breakdown">
+          {[
+            { label: 'Up', count: upCount, tone: 'success' },
+            { label: 'Down', count: downCount, tone: 'danger' },
+            { label: 'Unknown', count: unknownCount, tone: 'muted' },
+          ].map(r => (
+            <div key={r.label} className={`breakdown-row tone-${r.tone}`}>
+              <div className="breakdown-top">
+                <span className="breakdown-label">
+                  <span className="dot" />
+                  {r.label}
+                </span>
+                <span className="breakdown-count">{r.count}</span>
+              </div>
+              <div className="breakdown-track">
+                <div
+                  className="breakdown-fill"
+                  style={{ width: `${hosts.length ? (r.count / hosts.length) * 100 : 0}%` }}
+                />
+              </div>
             </div>
-            <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.08em', marginTop: 2 }}>UPTIME</div>
-          </div>
+          ))}
         </div>
+
+        <div className="breakdown-foot">
+          <div>
+            <div className="kpi-label">Uptime</div>
+            <div className="breakdown-uptime">
+              {hosts.length ? Math.round((upCount / hosts.length) * 100) : 0}%
+            </div>
+          </div>
+          {hosts.length > 0 && (
+            <span className={`badge badge-${downCount > 0 ? 'danger' : 'success'}`}>
+              {downCount > 0 ? `${downCount} down` : 'Semua up'}
+            </span>
+          )}
+        </div>
+
+        {alerts.length > 0 && (
+          <div className="breakdown-alert">
+            <Icon name="Bell" size={16} />
+            <span>{alerts.length} alert aktif</span>
+          </div>
+        )}
       </div>
     </div>
   );

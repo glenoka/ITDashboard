@@ -31,7 +31,7 @@ export default function SystemPanel({ system }) {
     <div className="card p-5">
       <div className="flex items-center justify-between mb-5">
         <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>Sistem</span>
-        <span style={{ fontSize: 10, color: 'var(--success)', background: 'rgba(16,185,129,0.12)', padding: '3px 9px', borderRadius: 999, border: '1px solid rgba(16,185,129,0.30)' }}>Live</span>
+        <span style={{ fontSize: 10, color: 'var(--success)', background: 'rgba(14,159,110,0.12)', padding: '3px 9px', borderRadius: 999, border: '1px solid rgba(14,159,110,0.30)' }}>Live</span>
       </div>
 
       <MetricBar label="Penggunaan CPU" value={parseFloat(system.cpu_usage)} max={100} color="var(--info)" unit="%" />

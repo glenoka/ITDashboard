@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const net = require('net');
 const rateLimit = require('express-rate-limit');
 
 require('dns').setDefaultResultOrder('ipv4first');
@@ -27,6 +28,7 @@ const DB_PATH = path.join(__dirname, 'noc.db');
 
 let db;
 let SQL;
+const activeStreams = {}; // camId → { process, clients, timer }
 
 async function initDB() {
   SQL = await initSqlJs();
@@ -666,20 +668,21 @@ function formatTgDate(d) {
   return String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0') + '/' + dt.getFullYear();
 }
 
-// /procurement — barang yang belum datang (status selain arrived/cancelled)
+// /procurement — hanya PR dengan status 'pr' (Pending)
 async function sendProcurementPending(chatId) {
   const orders = dbAll(
-    "SELECT * FROM it_orders WHERE status NOT IN ('arrived','cancelled') ORDER BY order_date ASC, id ASC"
+    "SELECT * FROM it_orders WHERE status = 'pr' ORDER BY order_date ASC, id ASC"
   );
-  const lines = [`<b>📦 List Item Pending ${formatTgDate(new Date())}</b>`, ''];
+  const lines = [`<b>📦 List PR Pending ${formatTgDate(new Date())}</b>`, ''];
   if (orders.length === 0) {
-    lines.push('Tidak ada barang pending. Semua sudah tiba. 🎉');
+    lines.push('Tidak ada PR pending. Semua sudah tiba. 🎉');
     return telegramSendText(chatId, lines.join('\n'));
   }
   orders.forEach((o, i) => {
-    lines.push(`${i + 1}. ${escapeHtml(o.item_name)} (${formatTgDate(o.order_date || o.created_at)})`);
+    const noPr = o.no_pr ? `<b>${escapeHtml(o.no_pr)}</b>` : '<i>(tanpa No PR)</i>';
+    lines.push(`${i + 1}. ${noPr} — ${escapeHtml(o.item_name)} (${formatTgDate(o.order_date || o.created_at)})`);
   });
-  lines.push('', `Total: <b>${orders.length}</b> barang pending`);
+  lines.push('', `Total: <b>${orders.length}</b> PR pending`);
   return telegramSendText(chatId, lines.join('\n'));
 }
 
@@ -1108,7 +1111,7 @@ async function handleTelegramMessage(msg) {
   if (text.startsWith('/')) clearTelegramOrderState(msg.chat.id);
 
   const [cmdRaw, ...rest] = text.split(/\s+/);
-  const cmd = String(cmdRaw || '').toLowerCase();
+  const cmd = String(cmdRaw || '').toLowerCase().replace(/@[a-z0-9_]+$/i, '');
 
   if (cmd === '/cancel') return telegramSendText(msg.chat.id, '🚫 Dibatalkan.');
   if (cmd === '/start' || cmd === '/help') {
@@ -1315,12 +1318,39 @@ function stopTelegramPolling() {
   if (telegramPolling) { clearTimeout(telegramPolling); telegramPolling = null; }
 }
 
-function startTelegramPolling() {
+function syncTelegramCommands() {
+  const commands = [
+    { command: 'procurement', description: 'List barang PR/Order yang belum datang' },
+    { command: 'order_add', description: 'Tambah PR/Order baru' },
+    { command: 'project', description: 'List project pending' },
+    { command: 'project_add', description: 'Tambah project task baru' },
+    { command: 'cctv', description: 'Daftar kamera CCTV & snapshot' },
+    { command: 'reminder', description: 'List reminder maintenance aset aktif' },
+    { command: 'status', description: 'Ringkasan host, CCTV, UniFi, Ruijie & order' },
+    { command: 'stats', description: 'Ringkasan sistem & bandwidth' },
+    { command: 'report', description: 'Laporan harian' },
+    { command: 'ping', description: 'Ping host/IP' },
+    { command: 'help', description: 'Bantuan daftar perintah' },
+  ];
+  telegramApi('setMyCommands', { commands }).catch(e =>
+    console.warn('[telegram] setMyCommands gagal:', e && e.message)
+  );
+}
+
+async function startTelegramPolling() {
   stopTelegramPolling();
   const s = getTelegramSettings();
   if (!s.enabled || !s.bot_token || !s.chat_id) return;
+  syncTelegramCommands();
   const gen = ++telegramPollingGen;
   let offset = null;
+
+  try {
+    await telegramApi('deleteWebhook', { drop_pending_updates: false });
+  } catch (e) {
+    console.warn('[telegram] deleteWebhook gagal:', e && e.message);
+  }
+  if (telegramPollingGen !== gen) return;
 
   const tick = async () => {
     if (telegramPollingGen !== gen) return;
@@ -1339,7 +1369,12 @@ function startTelegramPolling() {
         console.error('[telegram] polling dihentikan, token tidak valid:', data.description);
         return;
       }
-    } catch (e) { /* timeout / network — lanjut */ }
+    } catch (e) {
+      const code = e && (e.response?.status || e.code);
+      if (code && code !== 'ECONNABORTED' && code !== 'ETIMEDOUT') {
+        console.warn('[telegram] getUpdates error:', code, e?.response?.data?.description || e.message);
+      }
+    }
     if (telegramPollingGen === gen) telegramPolling = setTimeout(tick, 500);
   };
   tick();
@@ -1452,6 +1487,25 @@ function validToken(token) {
 function revokeToken(token) { authTokens.delete(token); }
 
 function requireAuth(req, res, next) {
+  // Pengecualian aman untuk HLS streaming video
+  if (req.path.startsWith('/hls/')) {
+    const auth = req.headers.authorization || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : (req.query.token || null);
+    if (validToken(token)) {
+      req.token = token;
+      return next();
+    }
+    // Jika request adalah segmen video .ts, izinkan bila stream untuk kamera tersebut aktif
+    if (req.path.endsWith('.ts')) {
+      const parts = req.path.split('/');
+      const camId = parts[2] ? parseInt(parts[2], 10) : 0;
+      if (camId > 0 && activeStreams[camId]) {
+        return next();
+      }
+    }
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : (req.query.token || null);
   if (!validToken(token)) return res.status(401).json({ error: 'Unauthorized' });
@@ -2016,6 +2070,7 @@ initDB().then(() => {
   initSopTable();
   initScheduleSettingsTable();
   initAssetRemindersTable();
+  initPrinterTable();
   server.listen(PORT, () => {
     console.log(`\n  DASHBOARD IT - System Monitoring`);
     console.log(`  http://localhost:${PORT}`);
@@ -2265,7 +2320,7 @@ const fsSync    = require('fs');
 const pathMod   = require('path');
 
 const HLS_DIR     = pathMod.join(__dirname, 'hls');
-const activeStreams = {}; // camId → { process, clients, timer }
+
 
 // Create HLS dir
 if (!fsSync.existsSync(HLS_DIR)) fsSync.mkdirSync(HLS_DIR, { recursive: true });
@@ -2286,8 +2341,10 @@ function cleanHLSDir(camId) {
 }
 
 function buildRtspUrl(cam) {
-  // If rtsp_url already set, use it directly
-  if (cam.rtsp_url && cam.rtsp_url.trim()) return cam.rtsp_url.trim();
+  // If rtsp_url already set, use it directly (bersihkan spasi & trailing slashes/backslashes)
+  if (cam.rtsp_url && cam.rtsp_url.trim()) {
+    return cam.rtsp_url.trim().replace(/[\\/\s]+$/, '');
+  }
   // Build from ip + credentials
   if (cam.username) {
     const pass = cam.password ? encodeURIComponent(cam.password) : '';
@@ -2405,6 +2462,7 @@ app.use('/api/hls', (req, res, next) => {
     }
   }
 }));
+app.use('/hls', (req, res) => res.redirect(301, '/api/hls' + req.url));
 
 // POST /api/cctv/:id/stream/start
 app.post('/api/cctv/:id/stream/start', (req, res) => {
@@ -2412,28 +2470,38 @@ app.post('/api/cctv/:id/stream/start', (req, res) => {
   if (!cam) return res.status(404).json({ error: 'Camera not found' });
 
   const camId = cam.id;
+  const m3u8Path = pathMod.join(getHLSDir(camId), 'stream.m3u8');
+
+  function isStreamReady() {
+    if (!fsSync.existsSync(m3u8Path)) return false;
+    try {
+      const content = fsSync.readFileSync(m3u8Path, 'utf8');
+      return content.includes('.ts');
+    } catch(e) {
+      return false;
+    }
+  }
 
   // Already running
   if (activeStreams[camId]) {
     keepAliveStream(camId);
-    return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8`, existing: true });
+    return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8`, ready: isStreamReady(), existing: true });
   }
 
   startHLSStream(cam);
 
-  // Wait up to 8s for m3u8 to appear
-  const m3u8Path = pathMod.join(getHLSDir(camId), 'stream.m3u8');
+  // Wait up to 15s for m3u8 with valid segments to appear
   let waited = 0;
   const check = setInterval(() => {
     waited += 500;
-    if (fsSync.existsSync(m3u8Path)) {
+    if (isStreamReady()) {
       clearInterval(check);
-      return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8` });
+      return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8`, ready: true });
     }
-    if (waited >= 8000) {
+    if (waited >= 15000) {
       clearInterval(check);
-      // Return URL anyway — client will retry
-      return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8`, pending: true });
+      // Return URL with ready: false so client knows to poll status
+      return res.json({ ok: true, streaming: true, url: `/api/hls/${camId}/stream.m3u8`, ready: false, pending: true });
     }
   }, 500);
 });
@@ -2448,7 +2516,17 @@ app.post('/api/cctv/:id/stream/stop', (req, res) => {
 app.get('/api/cctv/:id/stream/status', (req, res) => {
   const camId = parseInt(req.params.id);
   const active = !!activeStreams[camId];
-  res.json({ streaming: active, url: active ? `/api/hls/${camId}/stream.m3u8` : null });
+  let ready = false;
+  if (active) {
+    const m3u8Path = pathMod.join(getHLSDir(camId), 'stream.m3u8');
+    if (fsSync.existsSync(m3u8Path)) {
+      try {
+        const content = fsSync.readFileSync(m3u8Path, 'utf8');
+        ready = content.includes('.ts');
+      } catch(e) {}
+    }
+  }
+  res.json({ streaming: active, ready, url: active ? `/api/hls/${camId}/stream.m3u8` : null });
 });
 
 // Cleanup all streams on exit.
@@ -3808,6 +3886,367 @@ app.delete('/api/sop/:id', (req, res) => {
     dbRun('DELETE FROM sop_docs WHERE id = ?', [req.params.id]);
     broadcast({ type: 'sop_update' });
     res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// PRINTER — monitoring printer thermal (ESC/POS lewat LAN / TCP 9100)
+// Status dibaca dengan DLE EOT (tidak mencetak apa pun), test print manual.
+// ══════════════════════════════════════════════════════════════════════════
+
+const PRINTER_STATUS_TTL = 10000;      // cache status 10 detik
+const printerStatusCache = new Map();  // id → { at, data }
+
+function initPrinterTable() {
+  try {
+    db.run(`CREATE TABLE IF NOT EXISTS printers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      ip TEXT NOT NULL,
+      port INTEGER DEFAULT 9100,
+      model TEXT DEFAULT '',
+      location TEXT DEFAULT '',
+      enabled INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+    const c = dbGet('SELECT COUNT(*) as c FROM printers');
+    if (!c || (c.c || 0) === 0) {
+      db.run('INSERT INTO printers (name, ip, port, model, location) VALUES (?, ?, ?, ?, ?)',
+        ['Printer Kasir', '192.168.71.11', 9100, 'Epson TM (ESC/POS)', '']);
+      console.log('[Printer] seed printer default 192.168.71.11:9100');
+    }
+    saveDB();
+  } catch (e) { console.error('[Printer] initPrinterTable error:', e.message); }
+}
+
+// Buka koneksi TCP, kirim payload (boleh kosong), tunggu balasan.
+function printerTalk(ip, port, payload, timeout = 1500) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let sock = null;
+    let buf = Buffer.alloc(0);
+    let settled = false;
+    let guard = null;
+
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (guard) clearTimeout(guard);
+      try { if (sock) sock.destroy(); } catch (e) {}
+      resolve({ ...res, ms: Date.now() - t0 });
+    };
+
+    guard = setTimeout(() => finish({ ok: true, reachable: true, reply: buf, timeout: true }), timeout);
+
+    try {
+      sock = net.createConnection({ host: ip, port: Number(port) || 9100 });
+    } catch (e) {
+      return finish({ ok: false, reachable: false, reply: null, error: e.message });
+    }
+
+    sock.setNoDelay(true);
+    sock.on('connect', () => {
+      if (!payload || !payload.length) return finish({ ok: true, reachable: true, reply: buf });
+      sock.write(payload, (err) => {
+        if (err) finish({ ok: false, reachable: true, reply: null, error: err.message });
+      });
+    });
+    sock.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (guard) clearTimeout(guard);
+      guard = setTimeout(() => finish({ ok: true, reachable: true, reply: buf }), 150);
+    });
+    sock.on('error', (e) => finish({ ok: false, reachable: false, reply: null, error: e.message }));
+    sock.on('close', () => finish({ ok: true, reachable: true, reply: buf }));
+  });
+}
+
+// Kirim DLE EOT 1..4 pada satu koneksi. answers = { 1: byte, 2: byte, ... }
+function printerStatusQuery(ip, port, timeout = 900) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    const seq = [1, 2, 3, 4];
+    const answers = {};
+    let sock = null;
+    let buf = Buffer.alloc(0);
+    let idx = 0;
+    let miss = 0;
+    let settled = false;
+    let step = null;
+    let connectGuard = null;
+
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (step) clearTimeout(step);
+      if (connectGuard) clearTimeout(connectGuard);
+      try { if (sock) sock.destroy(); } catch (e) {}
+      resolve({ answers, ...res, ms: Date.now() - t0 });
+    };
+
+    const next = () => {
+      if (idx >= seq.length) return finish({ ok: true, reachable: true, supported: true });
+      const n = seq[idx++];
+      buf = Buffer.alloc(0);
+      try { sock.write(Buffer.from([0x10, 0x04, n])); } catch (e) {
+        return finish({ ok: false, reachable: true, supported: false, error: e.message });
+      }
+      step = setTimeout(() => {
+        if (buf.length) { answers[n] = buf[0]; miss = 0; return next(); }
+        miss++;
+        // Dua query berturut-turut tanpa jawaban → printer tidak mendukung DLE EOT
+        if (miss >= 2) return finish({ ok: true, reachable: true, supported: false, timeout: true });
+        next();
+      }, timeout);
+    };
+
+    try {
+      sock = net.createConnection({ host: ip, port: Number(port) || 9100 });
+    } catch (e) {
+      return finish({ ok: false, reachable: false, supported: false, error: e.message });
+    }
+
+    sock.setNoDelay(true);
+    // Jaga-jaga bila koneksi TCP menggantung (IP mati / port difilter firewall).
+    connectGuard = setTimeout(() => finish({
+      ok: false, reachable: false, supported: false, error: 'Timeout koneksi ke printer'
+    }), 3000);
+    sock.on('connect', () => {
+      if (connectGuard) { clearTimeout(connectGuard); connectGuard = null; }
+      next();
+    });
+    sock.on('data', (d) => { buf = Buffer.concat([buf, d]); });
+    sock.on('error', (e) => finish({ ok: false, reachable: false, supported: false, error: e.message }));
+    sock.on('close', () => finish({ ok: true, reachable: true, supported: false }));
+  });
+}
+
+// Terjemahan byte DLE EOT → status. Bit 0/1/4 adalah bit tetap (diabaikan).
+// Mask 0x6C dipilih karena pada kondisi normal selalu 0 (terbukti di TM82: 0x12).
+function parsePrinterStatus(answers) {
+  const b1 = answers[1], b2 = answers[2], b3 = answers[3], b4 = answers[4];
+  const out = { online: null, paper: 'unknown', coverOpen: null, hasError: null,
+                paperBits: null, errorBits: null, offlineBits: null, waitingRecovery: false };
+
+  if (b1 != null) {                               // DLE EOT 1 — status printer
+    out.online = (b1 & 0x08) === 0;               // bit3: 1 = offline
+    out.waitingRecovery = (b1 & 0x20) !== 0;      // bit5: menunggu recovery
+  }
+  if (b2 != null) {                               // DLE EOT 2 — sebab offline
+    out.offlineBits = b2 & 0x6C;
+    out.coverOpen = (b2 & 0x0C) !== 0;            // bit2/bit3: cover terbuka
+  }
+  if (b3 != null) {                               // DLE EOT 3 — sebab error
+    out.errorBits = b3 & 0x6C;                    // mekanik / cutter / unrecoverable
+    out.hasError = out.errorBits !== 0;
+  }
+  if (b4 != null) {                               // DLE EOT 4 — sensor kertas
+    const paperBits = b4 & 0x6C;
+    out.paperBits = paperBits;
+    if (paperBits === 0) out.paper = 'ok';
+    else if ((b4 & 0x08) && !(b4 & 0x64)) out.paper = 'near';   // bit3 = hampir habis
+    else out.paper = 'empty';                                    // bit2 / sensor feed = habis
+  }
+  return out;
+}
+
+const printerUnknown = (msg) => ({
+  online: null, paper: 'unknown', coverOpen: null, hasError: null,
+  paperBits: null, errorBits: null, offlineBits: null, waitingRecovery: false,
+  reachable: false, statusSupported: false, raw: {}, message: msg || ''
+});
+
+async function getPrinterStatus(printer, { force = false } = {}) {
+  const id = printer.id;
+  const cached = printerStatusCache.get(id);
+  if (!force && cached && Date.now() - cached.at < PRINTER_STATUS_TTL) return cached.data;
+
+  const ip = printer.ip;
+  const port = Number(printer.port) || 9100;
+  const res = await printerStatusQuery(ip, port);
+  let data;
+
+  if (!res.reachable) {
+    data = { ...printerUnknown(res.error || 'Tidak bisa terhubung ke printer'), online: false };
+  } else if (!res.supported) {
+    data = {
+      ...printerUnknown('Terkoneksi, tapi printer tidak menjawab query ESC/POS (DLE EOT)'),
+      online: true, reachable: true
+    };
+  } else {
+    const parsed = parsePrinterStatus(res.answers);
+    const raw = {};
+    Object.keys(res.answers).forEach(k => {
+      raw[k] = res.answers[k].toString(16).toUpperCase().padStart(2, '0');
+    });
+    data = { ...parsed, reachable: true, statusSupported: true, raw, message: '' };
+  }
+
+  data.responseMs = res.ms;
+  data.checkedAt = new Date().toISOString();
+  printerStatusCache.set(id, { at: Date.now(), data });
+  return data;
+}
+
+function validatePrinter(body) {
+  const name = String(body?.name || '').trim();
+  const ip = String(body?.ip || '').trim();
+  const port = parseInt(body?.port, 10) || 9100;
+  if (!name) return { error: 'Nama printer wajib diisi' };
+  if (!net.isIP(ip)) return { error: 'IP printer tidak valid' };
+  if (port < 1 || port > 65535) return { error: 'Port tidak valid (1-65535)' };
+  return {
+    name, ip, port,
+    model: String(body?.model || '').trim(),
+    location: String(body?.location || '').trim(),
+    enabled: (body?.enabled === false || body?.enabled === 0) ? 0 : 1,
+  };
+}
+
+// Tiket test print (ESC/POS): init → judul → info → potong.
+function buildTestTicket(printer) {
+  const now = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+  const line = '-'.repeat(38) + '\n';
+  const parts = [
+    Buffer.from([0x1B, 0x40]),              // ESC @  — reset
+    Buffer.from([0x1B, 0x61, 0x01]),        // rata tengah
+    Buffer.from([0x1B, 0x45, 0x01]),        // bold
+    Buffer.from([0x1B, 0x21, 0x30]),        // dobel lebar+tinggi
+    Buffer.from('TEST PRINT\n', 'latin1'),
+    Buffer.from([0x1B, 0x21, 0x00, 0x1B, 0x45, 0x00]),
+    Buffer.from(`${printer.name}\n`, 'latin1'),
+    Buffer.from(line, 'latin1'),
+    Buffer.from([0x1B, 0x61, 0x00]),        // rata kiri
+    Buffer.from(`IP    : ${printer.ip}:${printer.port}\n`, 'latin1'),
+    Buffer.from(`Model : ${printer.model || '-'}\n`, 'latin1'),
+    Buffer.from(`Lokasi: ${printer.location || '-'}\n`, 'latin1'),
+    Buffer.from(`Waktu : ${now}\n`, 'latin1'),
+    Buffer.from(line, 'latin1'),
+    Buffer.from('Kertas ini tercetak dari menu Printer\n', 'latin1'),
+    Buffer.from('IT Dashboard. Berarti jalur LAN ke\n', 'latin1'),
+    Buffer.from('printer sudah berjalan normal.\n', 'latin1'),
+    Buffer.from(line, 'latin1'),
+    Buffer.from([0x1B, 0x61, 0x01]),        // rata tengah
+    Buffer.from('OK\n', 'latin1'),
+    Buffer.from([0x1B, 0x64, 0x04]),        // feed 4 baris
+    Buffer.from([0x1D, 0x56, 0x42, 0x00]),  // GS V 66 0 — potong
+  ];
+  return Buffer.concat(parts);
+}
+
+// ── Route printer ─────────────────────────────────────────────────────────
+
+app.get('/api/printers', async (req, res) => {
+  try {
+    const rows = dbAll('SELECT * FROM printers ORDER BY name COLLATE NOCASE');
+    const printers = await Promise.all(rows.map(async (p) => {
+      let status;
+      if (p.enabled) {
+        status = await getPrinterStatus(p);
+      } else {
+        status = { ...printerUnknown('Monitoring dimatikan'), online: null };
+        status.checkedAt = new Date().toISOString();
+      }
+      return { ...p, status };
+    }));
+    const summary = {
+      total: printers.length,
+      online: printers.filter(p => p.status.online === true).length,
+      offline: printers.filter(p => p.status.online === false).length,
+      paperProblem: printers.filter(p => p.status.paper === 'empty' || p.status.paper === 'near').length,
+    };
+    res.json({ ok: true, printers, summary });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get('/api/printers/:id/status', async (req, res) => {
+  try {
+    const p = dbGet('SELECT * FROM printers WHERE id = ?', [req.params.id]);
+    if (!p) return res.status(404).json({ ok: false, error: 'Printer tidak ditemukan' });
+    if (!p.enabled) return res.json({ ok: true, status: { ...printerUnknown('Monitoring dimatikan'), online: null } });
+    const status = await getPrinterStatus(p, { force: true });
+    res.json({ ok: true, status });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/printers', (req, res) => {
+  const v = validatePrinter(req.body);
+  if (v.error) return res.status(400).json({ ok: false, error: v.error });
+  try {
+    const id = dbRun(
+      'INSERT INTO printers (name, ip, port, model, location, enabled) VALUES (?, ?, ?, ?, ?, ?)',
+      [v.name, v.ip, v.port, v.model, v.location, v.enabled]
+    );
+    const printer = dbGet('SELECT * FROM printers WHERE id = ?', [id]);
+    broadcast({ type: 'printer_update' });
+    res.json({ ok: true, printer });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.put('/api/printers/:id', (req, res) => {
+  const existing = dbGet('SELECT * FROM printers WHERE id = ?', [req.params.id]);
+  if (!existing) return res.status(404).json({ ok: false, error: 'Printer tidak ditemukan' });
+  const v = validatePrinter({ ...existing, ...(req.body || {}) });
+  if (v.error) return res.status(400).json({ ok: false, error: v.error });
+  try {
+    dbRun(
+      'UPDATE printers SET name=?, ip=?, port=?, model=?, location=?, enabled=? WHERE id=?',
+      [v.name, v.ip, v.port, v.model, v.location, v.enabled, req.params.id]
+    );
+    printerStatusCache.delete(Number(req.params.id));
+    const printer = dbGet('SELECT * FROM printers WHERE id = ?', [req.params.id]);
+    broadcast({ type: 'printer_update' });
+    res.json({ ok: true, printer });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.delete('/api/printers/:id', (req, res) => {
+  const existing = dbGet('SELECT * FROM printers WHERE id = ?', [req.params.id]);
+  if (!existing) return res.status(404).json({ ok: false, error: 'Printer tidak ditemukan' });
+  try {
+    dbRun('DELETE FROM printers WHERE id = ?', [req.params.id]);
+    printerStatusCache.delete(Number(req.params.id));
+    broadcast({ type: 'printer_update' });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post('/api/printers/:id/test', async (req, res) => {
+  try {
+    const p = dbGet('SELECT * FROM printers WHERE id = ?', [req.params.id]);
+    if (!p) return res.status(404).json({ ok: false, error: 'Printer tidak ditemukan' });
+
+    const payload = buildTestTicket(p);
+    const r = await printerTalk(p.ip, Number(p.port) || 9100, payload, 4000);
+    if (!r.ok) {
+      return res.status(502).json({
+        ok: false,
+        error: `Gagal mengirim ke ${p.ip}:${p.port} — ${r.error || 'tidak bisa terhubung'}`
+      });
+    }
+
+    printerStatusCache.delete(p.id);
+    setTimeout(() => { printerStatusCache.delete(p.id); }, 1500);
+    const status = await getPrinterStatus(p, { force: true }).catch(() => null);
+
+    res.json({
+      ok: true,
+      bytes: payload.length,
+      message: `Perintah test print terkirim ke ${p.ip}:${p.port} (${payload.length} byte). Cek apakah kertas keluar.`,
+      status,
+    });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }

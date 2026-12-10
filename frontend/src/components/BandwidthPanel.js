@@ -19,7 +19,7 @@ export default function BandwidthPanel({ bandwidth, history }) {
         label: 'Download',
         data: rxData,
         borderColor: 'var(--accent)',
-        backgroundColor: 'rgba(99,102,241,0.05)',
+        backgroundColor: 'rgba(239,68,68,0.05)',
         borderWidth: 1.5,
         pointRadius: 0,
         fill: true,

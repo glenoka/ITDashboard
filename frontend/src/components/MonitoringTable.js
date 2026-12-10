@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import ActionMenu from './ActionMenu';
+import Icon from './Icon';
 
 const INTERVALS = { 10: '10s', 30: '30s', 60: '1m', 180: '3m', 600: '10m' };
+
+const FILTERS = [
+  { id: 'all', label: 'Semua' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+];
 
 export default function MonitoringTable({ hosts, onEdit, onDelete, onDetail, onAdd }) {
   const [filter, setFilter] = useState('all');
@@ -15,55 +22,47 @@ export default function MonitoringTable({ hosts, onEdit, onDelete, onDetail, onA
   });
 
   return (
-    <div className="card" style={{ background: 'var(--card)' }}>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)', gap: 8 }}>
-        <div className="flex items-center gap-2">
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text)' }}>Monitoring</span>
-          <span style={{ fontSize: 10, background: 'var(--hover)', color: 'var(--text-muted)', padding: '2px 8px', borderRadius: 999 }}>
-            {hosts.length} hosts
-          </span>
+    <div className="card table-card">
+      <div className="table-toolbar">
+        <div className="table-toolbar-left">
+          <span className="table-title">Monitoring</span>
+          <span className="badge badge-neutral">{hosts.length} host</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Add host */}
-          {onAdd && (
-            <button className="btn-primary flex items-center gap-1.5" onClick={onAdd}
-              style={{ fontSize: 11, padding: '5px 12px' }}>
-              <span style={{ fontSize: 13, lineHeight: 1 }}>+</span> Host
-            </button>
-          )}
-          {/* Search */}
+        <div className="table-toolbar-right">
+          <div className="seg" role="tablist" aria-label="Filter status">
+            {FILTERS.map(f => (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.id}
+                className={`seg-btn${filter === f.id ? ' is-active' : ''}`}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           <input
             className="input toolbar-search"
-            style={{ width: 160, maxWidth: '100%' }}
-            placeholder="Search..."
+            placeholder="Cari host…"
+            aria-label="Cari host"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
-          {/* Filter tabs */}
-          <div className="flex gap-1">
-          {['all', 'up', 'down'].map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              style={{
-                fontSize: 11, fontWeight: 600, padding: '5px 12px', borderRadius: 999,
-                background: filter === f ? (f === 'up' ? 'rgba(16,185,129,0.12)' : f === 'down' ? 'rgba(239,68,68,0.12)' : 'var(--hover)') : 'transparent',
-                color: filter === f ? (f === 'up' ? 'var(--success)' : f === 'down' ? 'var(--danger)' : 'var(--text)') : 'var(--text-muted)',
-                border: `1px solid ${filter === f ? (f === 'up' ? 'rgba(16,185,129,0.35)' : f === 'down' ? 'rgba(239,68,68,0.35)' : 'var(--border-strong)') : 'transparent'}`,
-                cursor: 'pointer', fontFamily: 'inherit',
-              }}
-            >
-              {f === 'all' ? 'Semua' : f === 'up' ? 'Up' : 'Down'}
+
+          {onAdd && (
+            <button className="btn btn-primary btn-sm" onClick={onAdd}>
+              <Icon name="Plus" size={16} />
+              Tambah Host
             </button>
-          ))}
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Table */}
-      <div style={{ overflowX: 'auto' }}>
+      <div className="table-scroll">
         <table>
           <thead>
             <tr>
@@ -82,8 +81,17 @@ export default function MonitoringTable({ hosts, onEdit, onDelete, onDetail, onA
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-faint)', padding: '40px 0' }}>
-                  {hosts.length === 0 ? 'Belum ada host. Tambahkan host pertama Anda.' : 'Tidak ada hasil.'}
+                <td colSpan={10}>
+                  <div className="table-empty">
+                    <span className="empty-icon">
+                      <Icon name={hosts.length === 0 ? 'ServerOff' : 'SearchX'} size={20} />
+                    </span>
+                    <div className="empty-text">
+                      {hosts.length === 0
+                        ? 'Belum ada host. Tambahkan host pertama Anda.'
+                        : 'Tidak ada host yang cocok dengan filter.'}
+                    </div>
+                  </div>
                 </td>
               </tr>
             ) : filtered.map(host => (
@@ -103,9 +111,16 @@ export default function MonitoringTable({ hosts, onEdit, onDelete, onDetail, onA
 }
 
 function HostRow({ host, onEdit, onDelete, onDetail }) {
-  const statusColor = host.status === 'UP' ? 'var(--success)' : host.status === 'DOWN' ? 'var(--danger)' : 'var(--text-muted)';
+  const statusTone = host.status === 'UP' ? 'success' : host.status === 'DOWN' ? 'danger' : 'muted';
+  const statusClass = host.status === 'UP' ? 'success' : host.status === 'DOWN' ? 'danger' : 'neutral';
+  const statusLabel = host.status === 'UP' ? 'Up' : host.status === 'DOWN' ? 'Down' : 'Unknown';
+
   const uptimePct = parseFloat(host.uptime) || 0;
-  const uptimeColor = uptimePct > 90 ? 'var(--success)' : uptimePct > 70 ? 'var(--warning)' : 'var(--danger)';
+  const uptimeTone = uptimePct > 90 ? 'success' : uptimePct > 70 ? 'warning' : 'danger';
+
+  const latencyTone = host.latency == null
+    ? null
+    : host.latency < 100 ? 'success' : host.latency < 300 ? 'warning' : 'danger';
 
   const lastCheck = host.lastCheck
     ? new Date(host.lastCheck).toLocaleTimeString('id-ID', { hour12: false })
@@ -114,63 +129,47 @@ function HostRow({ host, onEdit, onDelete, onDetail }) {
   return (
     <tr className="slide-in" style={{ cursor: 'pointer' }} onClick={() => onDetail(host)}>
       <td>
-        <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full pulse-dot" style={{ background: statusColor }} />
-          <span style={{ fontWeight: 700, color: 'var(--text)' }}>{host.name}</span>
+        <div className="cell-name">
+          <span className={`dot dot-pulse tone-${statusTone}`} />
+          <span className="cell-strong">{host.name}</span>
         </div>
       </td>
       <td>
-        {host.category ? (
-          <span style={{
-            fontSize: 9.5, fontWeight: 800, padding: '3px 8px', borderRadius: 999, letterSpacing: '0.04em', whiteSpace: 'nowrap',
-            background: 'rgba(16,185,129,0.12)', color: 'var(--success)',
-            border: '1px solid rgba(16,185,129,0.30)',
-          }}>
-            {host.category}
-          </span>
-        ) : (
-          <span style={{ color: 'var(--text-faint)' }}>—</span>
-        )}
+        {host.category
+          ? <span className="badge badge-neutral">{host.category}</span>
+          : <span className="faint">—</span>}
       </td>
-      <td style={{ color: 'var(--text-muted)', fontSize: 12, fontFamily: 'var(--mono)' }}>{host.target}</td>
+      <td><span className="mono muted">{host.target}</span></td>
       <td>
-        <span style={{
-          fontSize: 9.5, fontWeight: 800, padding: '3px 8px', borderRadius: 999, letterSpacing: '0.04em',
-          background: host.type === 'ip' ? 'rgba(59,130,246,0.12)' : 'rgba(167,139,250,0.12)',
-          color: host.type === 'ip' ? 'var(--info)' : 'var(--violet)',
-          border: `1px solid ${host.type === 'ip' ? 'rgba(59,130,246,0.30)' : 'rgba(167,139,250,0.30)'}`,
-        }}>
+        <span className={`badge badge-${host.type === 'ip' ? 'info' : 'violet'}`}>
           {host.type === 'ip' ? 'ICMP' : 'HTTP'}
         </span>
       </td>
       <td>
-        <span className={`badge badge-${host.status === 'UP' ? 'up' : host.status === 'DOWN' ? 'down' : 'unknown'}`}>
-          <span>{host.status === 'UP' ? '●' : host.status === 'DOWN' ? '●' : '○'}</span>
-          {host.status === 'UP' ? 'Up' : host.status === 'DOWN' ? 'Down' : 'Unknown'}
+        <span className={`badge badge-${statusClass}`}>
+          <span className={`dot tone-${statusTone}`} />
+          {statusLabel}
         </span>
       </td>
       <td>
         {host.latency != null
-          ? <span style={{ color: host.latency < 100 ? 'var(--success)' : host.latency < 300 ? 'var(--warning)' : 'var(--danger)', fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--mono)' }}>
-              {Math.round(host.latency)}ms
-            </span>
-          : <span style={{ color: 'var(--text-faint)' }}>—</span>
-        }
+          ? <span className={`mono tone-${latencyTone}`}>{Math.round(host.latency)}ms</span>
+          : <span className="faint">—</span>}
       </td>
       <td>
-        <div className="flex items-center gap-2">
-          <div className="w-16 h-1 rounded-full overflow-hidden" style={{ background: 'var(--border)' }}>
-            <div className="h-full rounded-full" style={{ width: `${uptimePct}%`, background: uptimeColor, transition: 'width 0.5s' }} />
+        <div className="uptime-cell">
+          <div className="uptime-track">
+            <div className={`uptime-fill tone-${uptimeTone}`} style={{ width: `${uptimePct}%` }} />
           </div>
-          <span style={{ color: uptimeColor, fontSize: 11, fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--mono)' }}>{host.uptime}%</span>
+          <span className={`uptime-value mono tone-${uptimeTone}`}>{uptimePct}%</span>
         </div>
       </td>
-      <td style={{ color: 'var(--text-muted)', fontSize: 11, fontVariantNumeric: 'tabular-nums', fontFamily: 'var(--mono)' }}>{lastCheck}</td>
-      <td style={{ color: 'var(--text-muted)', fontSize: 12, fontFamily: 'var(--mono)' }}>{INTERVALS[host.interval] || `${host.interval}s`}</td>
+      <td><span className="mono muted">{lastCheck}</span></td>
+      <td><span className="mono muted">{INTERVALS[host.interval] || `${host.interval}s`}</span></td>
       <td onClick={e => e.stopPropagation()}>
         <ActionMenu actions={[
-          { label: 'Edit', icon: '✏️', color: 'var(--info)', onClick: () => onEdit(host) },
-          { label: 'Hapus', icon: '🗑️', color: 'var(--danger)', onClick: () => onDelete(host.id) },
+          { label: 'Edit', icon: <Icon name="Pencil" size={16} />, color: 'var(--info)', onClick: () => onEdit(host) },
+          { label: 'Hapus', icon: <Icon name="Trash2" size={16} />, color: 'var(--danger)', onClick: () => onDelete(host.id) },
         ]} />
       </td>
     </tr>

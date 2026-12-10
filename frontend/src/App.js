@@ -9,12 +9,14 @@ import HostDetailModal from './components/HostDetailModal';
 import AlertToast from './components/AlertToast';
 import NotificationBanner from './components/NotificationBanner';
 import CCTVPage from './components/CCTVPage';
+import PrinterPage from './components/PrinterPage';
 import HistoryPage from './components/HistoryPage';
 import UnifiPage from './components/UnifiPage';
 import RuijiePage from './components/RuijiePage';
 import SOPPage from './components/SOPPage';
 import ChecklistPage from './components/ChecklistPage';
 import ProcurementPage from './components/ProcurementPage';
+import PasswordManagerPage from './components/PasswordManagerPage';
 import AssetPage from './components/AssetPage';
 import RemindersPage from './components/RemindersPage';
 import BackupPage from './components/BackupPage';
@@ -75,9 +77,6 @@ export default function App() {
   const [activePage, setActivePage] = useState('dashboard');
   const [hosts, setHosts] = useState([]);
   const [stats, setStats] = useState({ total: 0, up: 0, down: 0, availability: '0.0', avgLatency: 0 });
-  const [system, setSystem] = useState(null);
-  const [bandwidth, setBandwidth] = useState({ rx_sec: 0, tx_sec: 0 });
-  const [bwHistory, setBwHistory] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editHost, setEditHost] = useState(null);
   const [detailHost, setDetailHost] = useState(null);
@@ -127,18 +126,6 @@ export default function App() {
     } catch (e) {}
   }, []);
 
-  const loadSystem = useCallback(async () => {
-    try { const res = await axios.get(`${API}/api/system`); setSystem(res.data); } catch (e) {}
-  }, []);
-
-  const loadBandwidth = useCallback(async () => {
-    try {
-      const res = await axios.get(`${API}/api/bandwidth`);
-      setBandwidth(res.data);
-      setBwHistory(prev => [...prev, { ...res.data, t: Date.now() }].slice(-60));
-    } catch (e) {}
-  }, []);
-
   // WebSocket
   useEffect(() => {
     const base = API || (window.location.protocol + '//' + window.location.host);
@@ -177,21 +164,17 @@ export default function App() {
 
   // Polling dengan jeda otomatis saat tab tersembunyi
   useEffect(() => {
-    let i1, i2, i3;
-    const start = () => {
-      i1 = setInterval(loadHosts, 5000);
-      i2 = setInterval(loadSystem, 5000);
-      i3 = setInterval(loadBandwidth, 1000);
-    };
-    const stop = () => { clearInterval(i1); clearInterval(i2); clearInterval(i3); };
+    let i1;
+    const start = () => { i1 = setInterval(loadHosts, 5000); };
+    const stop = () => { clearInterval(i1); };
     const onVis = () => {
       if (document.hidden) stop();
-      else { loadHosts(); loadSystem(); loadBandwidth(); start(); }
+      else { loadHosts(); start(); }
     };
     document.addEventListener('visibilitychange', onVis);
-    loadHosts(); loadSystem(); loadBandwidth(); start();
+    loadHosts(); start();
     return () => { stop(); document.removeEventListener('visibilitychange', onVis); };
-  }, [loadHosts, loadSystem, loadBandwidth]);
+  }, [loadHosts]);
 
   const handleAddHost = async (data) => {
     try { await axios.post(`${API}/api/hosts`, data); } catch (e) {}
@@ -228,7 +211,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
+    <div style={{ background: 'var(--bg)' }}>
       <Header
         wsStatus={wsStatus} stats={stats}
         notifStatus={notifStatus} onRequestNotif={handleRequestNotif}
@@ -238,23 +221,36 @@ export default function App() {
         hiddenTabs={hiddenTabs}
       />
 
+      <div className="app-main">
       {activePage === 'dashboard' && (
-        <DashboardPage onNavigate={setActivePage}
-          system={system} bandwidth={bandwidth} bwHistory={bwHistory} />
+        <DashboardPage
+          hosts={hosts}
+          stats={stats}
+          alerts={alerts}
+          onEdit={setEditHost}
+          onDelete={handleDeleteHost}
+          onDetail={setDetailHost}
+          onAdd={() => setShowAddModal(true)}
+          onNavigate={setActivePage}
+        />
       )}
 
       {activePage === 'hosts' && (
-        <main className="max-w-screen-2xl mx-auto px-4 py-6 space-y-6">
+        <main className="page-wrap">
           <NotificationBanner status={notifStatus} onRequest={handleRequestNotif} />
           <SummaryCards stats={stats} />
           <MonitoringTable hosts={hosts} onEdit={setEditHost} onDelete={handleDeleteHost} onDetail={setDetailHost}
             onAdd={() => setShowAddModal(true)} />
-          <ChartsPanel hosts={hosts} />
+          <ChartsPanel hosts={hosts} alerts={alerts} />
         </main>
       )}
 
       {activePage === 'cctv' && (
         <CCTVPage wsRef={wsRef} />
+      )}
+
+      {activePage === 'printer' && (
+        <PrinterPage />
       )}
 
       {activePage === 'history' && (
@@ -273,6 +269,10 @@ export default function App() {
         <ProcurementPage wsRef={wsRef} />
       )}
 
+      {activePage === 'password-manager' && (
+        <PasswordManagerPage />
+      )}
+
       {activePage === 'asset' && (
         <AssetPage wsRef={wsRef} />
       )}
@@ -288,6 +288,7 @@ export default function App() {
       {activePage === 'checklist' && (
         <ChecklistPage />
       )}
+      </div>
 
       {activePage === 'backup' && (
         <BackupPage />
@@ -320,7 +321,7 @@ export default function App() {
       )}
 
       {/* Alert Toasts */}
-      <div style={{ position: 'fixed', top: 72, right: 16, display: 'flex', flexDirection: 'column', gap: 8, zIndex: 50, maxWidth: 340 }}>
+      <div style={{ position: 'fixed', top: 14, right: 14, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 50, maxWidth: 260 }}>
         {alerts.map(alert => (
           <AlertToast key={alert.id} alert={alert}
             onDismiss={() => setAlerts(prev => prev.filter(a => a.id !== alert.id))} />

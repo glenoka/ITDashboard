@@ -1,48 +1,92 @@
 import React from 'react';
 import Icon from './Icon';
 
-export default function SummaryCards({ stats }) {
-  const cards = [
-    { label: 'Total Hosts', value: stats.total, icon: 'Monitor', color: 'var(--text)' },
-    { label: 'Hosts Up', value: stats.up, icon: 'CheckCircle2', color: 'var(--success)' },
-    { label: 'Hosts Down', value: stats.down, icon: 'XCircle', color: 'var(--danger)' },
+const TARGET = 99;
+
+export default function SummaryCards({ stats = {} }) {
+  const total = stats.total || 0;
+  const up = stats.up || 0;
+  const down = stats.down || 0;
+  const availability = parseFloat(stats.availability) || 0;
+  const avgLatency = Math.round(stats.avgLatency || 0);
+
+  const delta = availability - TARGET;
+  const trendUp = delta >= 0;
+  const upPct = total ? Math.round((up / total) * 100) : 0;
+
+  const supporting = [
     {
-      label: 'Availability', value: `${stats.availability}%`, icon: 'Activity', color: 'var(--text)',
-      isPercent: true, pct: parseFloat(stats.availability),
+      label: 'Hosts Up',
+      value: up,
+      icon: 'CheckCircle2',
+      tone: 'success',
+      sub: total ? `${upPct}% dari ${total} host` : 'Belum ada host',
     },
-    { label: 'Avg Latency', value: `${stats.avgLatency}ms`, icon: 'Gauge', color: 'var(--text)' },
+    {
+      label: 'Hosts Down',
+      value: down,
+      icon: 'XCircle',
+      tone: down > 0 ? 'danger' : 'muted',
+      sub: down > 0 ? 'Perlu perhatian' : 'Semua normal',
+    },
+    {
+      label: 'Avg Latency',
+      value: `${avgLatency}ms`,
+      icon: 'Gauge',
+      tone: avgLatency >= 300 ? 'warning' : 'muted',
+      sub: avgLatency < 100 ? 'Responsif' : avgLatency < 300 ? 'Cukup baik' : 'Lambat',
+    },
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-      {cards.map((card, i) => (
-        <div
-          key={i}
-          className="card p-4 fade-in"
-          style={{ animationDelay: `${i * 60}ms` }}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 700 }}>{card.label}</span>
-            <Icon name={card.icon} size={16} color="var(--text-faint)" />
-          </div>
-
-          <div style={{ fontSize: 26, fontWeight: 700, color: card.color, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-            {card.value}
-          </div>
-
-          {card.isPercent && (
-            <div className="mt-3 h-1 rounded-full overflow-hidden" style={{ background: 'var(--input-bg)' }}>
-              <div
-                className="h-full rounded-full transition-all duration-1000"
-                style={{
-                  width: `${Math.min(100, card.pct)}%`,
-                  background: card.pct > 90 ? 'var(--success)' : card.pct > 70 ? 'var(--warning)' : 'var(--danger)',
-                }}
-              />
+    <div className="dash-kpi-row">
+      <div className="card kpi-hero fade-in">
+        <div className="kpi-hero-top">
+          <div>
+            <div className="kpi-label">Availability</div>
+            <div className="kpi-hero-value">
+              {availability.toFixed(1)}<span>%</span>
             </div>
-          )}
+          </div>
+          <span className="kpi-icon tone-success">
+            <Icon name="Activity" size={20} />
+          </span>
         </div>
-      ))}
+
+        <div className={`trend trend-${trendUp ? 'up' : 'down'}`}>
+          <Icon name={trendUp ? 'TrendingUp' : 'TrendingDown'} size={16} />
+          <span>
+            {delta >= 0 ? '+' : ''}{delta.toFixed(1)} pts vs target {TARGET}%
+          </span>
+        </div>
+
+        <div className="kpi-hero-foot">
+          <span><strong>{up}</strong> up</span>
+          <span className="kpi-sep" />
+          <span><strong>{down}</strong> down</span>
+          <span className="kpi-sep" />
+          <span><strong>{total}</strong> total</span>
+        </div>
+      </div>
+
+      <div className="dash-kpi-grid">
+        {supporting.map((k, i) => (
+          <div
+            key={k.label}
+            className={`card kpi-card tone-${k.tone} fade-in`}
+            style={{ animationDelay: `${80 + i * 60}ms` }}
+          >
+            <div className="kpi-card-head">
+              <span className="kpi-label">{k.label}</span>
+              <span className="kpi-icon">
+                <Icon name={k.icon} size={20} />
+              </span>
+            </div>
+            <div className="kpi-value">{k.value}</div>
+            <div className="kpi-sub">{k.sub}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

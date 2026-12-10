@@ -5,7 +5,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, applyTheme } from './context/ThemeContext';
 import './index.css';
 
-applyTheme(localStorage.getItem('dashboard_it_theme') || 'dark');
+applyTheme(localStorage.getItem('dashboard_it_theme') || 'light');
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
