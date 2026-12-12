@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export default function MarkdownExportModal({ title, markdown, onClose }) {
+export default function MarkdownExportModal({ title, markdown, onClose, copyLabel = 'Salin Markdown' }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -27,7 +27,7 @@ export default function MarkdownExportModal({ title, markdown, onClose }) {
         </div>
         <pre style={{ background: 'var(--input-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: 14, fontSize: 11.5, lineHeight: 1.6, color: 'var(--text-muted)', maxHeight: 360, overflow: 'auto', whiteSpace: 'pre-wrap', fontFamily: 'var(--mono)', marginBottom: 14 }}>{markdown}</pre>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn-primary" onClick={copy} style={{ fontSize: 12 }}>{copied ? '✓ Tersalin' : 'Salin Markdown'}</button>
+          <button className="btn-primary" onClick={copy} style={{ fontSize: 12 }}>{copied ? '✓ Tersalin' : copyLabel}</button>
           <button className="btn-ghost" onClick={onClose} style={{ fontSize: 12 }}>Tutup</button>
         </div>
       </div>

@@ -3,7 +3,8 @@ import axios from 'axios';
 import ConfirmModal from './ConfirmModal';
 import MarkdownExportModal from './MarkdownExportModal';
 import ActionMenu from './ActionMenu';
-import { toMarkdownTable, fmtID, rupiah } from '../utils/format';
+import { fmtID, rupiah } from '../utils/format';
+import { formatPendingOrdersWaText } from '../utils/whatsappText';
 
 const API = process.env.REACT_APP_API_URL || '';
 
@@ -180,27 +181,13 @@ export default function ProcurementPage({ wsRef }) {
   const doExport = async () => {
     let source = orders;
     try {
-      const params = {};
-      if (q) params.q = q;
-      const res = await axios.get(`${API}/api/orders`, { params });
-      source = res.data || [];
+      const res = await axios.get(`${API}/api/orders`);
+      source = res.data.orders || [];
     } catch (e) {
       // fallback ke data yang sudah dimuat
     }
-    const pending = source.filter(o => !String(o.no_pr || '').trim());
-    const lines = pending.map((o, i) => {
-      const tgl = fmtID(o.order_date);
-      return `${i + 1}. ${o.item_name}${tgl && tgl !== '-' ? ` — ${tgl}` : ''}`;
-    });
-    const markdown = [
-      `*Daftar PR/Order — Pending No PR*`,
-      `Tanggal: ${new Date().toLocaleDateString('id-ID')}`,
-      '',
-      lines.length ? lines.join('\n') : '- (tidak ada data)',
-      '',
-      `Jumlah: ${pending.length} item`,
-    ].join('\n');
-    setExportData({ title: 'Export Markdown — PR/Order', markdown });
+    const markdown = formatPendingOrdersWaText(source);
+    setExportData({ title: 'Copy ke WhatsApp — PR Pending', markdown, copyLabel: 'Salin ke WhatsApp' });
   };
 
   const setField = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -298,7 +285,7 @@ export default function ProcurementPage({ wsRef }) {
         <div className="flex items-center gap-2 flex-wrap">
           <input className="input toolbar-search" style={{ width: 220, maxWidth: '100%' }} placeholder="Cari barang / vendor / no PR..."
             value={search} onChange={e => setSearch(e.target.value)} />
-          <button className="btn-ghost" onClick={doExport} style={{ fontSize: 11, padding: '8px 14px' }}>⬇ Export Markdown</button>
+          <button className="btn-ghost" onClick={doExport} style={{ fontSize: 11, padding: '8px 14px' }}>💬 Copy ke WhatsApp</button>
           <button className="btn-primary" onClick={openAdd} style={{ fontSize: 11, padding: '8px 14px' }}>+ Buat Order</button>
         </div>
       </div>
@@ -463,7 +450,7 @@ export default function ProcurementPage({ wsRef }) {
       )}
 
       {exportData && (
-        <MarkdownExportModal title={exportData.title} markdown={exportData.markdown} onClose={() => setExportData(null)} />
+        <MarkdownExportModal title={exportData.title} markdown={exportData.markdown} copyLabel={exportData.copyLabel} onClose={() => setExportData(null)} />
       )}
     </main>
   );
